@@ -1,6 +1,8 @@
 import "server-only";
 import type { JobApplication } from "@/types";
 import { getRedisEnv } from "@/lib/sync/redisEnv";
+import { sameJobUrl } from "@/lib/jobUrl";
+import { dedupeApplicationsByUrl } from "@/lib/jobDedupe";
 
 /** Only sync applications on/after this date (YYYY-MM-DD). Older bot history is ignored. */
 export const MONITOR_SYNC_SINCE =
@@ -37,7 +39,7 @@ export async function getMonitorApplications(chatId: string): Promise<JobApplica
   if (!redis) return [];
   const data = await redis.get<JobApplication[]>(storageKey(chatId));
   const apps = Array.isArray(data) ? data : [];
-  return filterSince(apps);
+  return dedupeApplicationsByUrl(filterSince(apps));
 }
 
 export async function replaceMonitorApplications(
@@ -47,10 +49,12 @@ export async function replaceMonitorApplications(
   const redis = await getRedis();
   if (!redis) throw new Error("Cloud storage not configured (Upstash Redis)");
 
-  const filtered = filterSince(incoming).sort(
-    (a, b) =>
-      new Date(b.updatedAt ?? b.createdAt ?? 0).getTime() -
-      new Date(a.updatedAt ?? a.createdAt ?? 0).getTime()
+  const filtered = dedupeApplicationsByUrl(
+    filterSince(incoming).sort(
+      (a, b) =>
+        new Date(b.updatedAt ?? b.createdAt ?? 0).getTime() -
+        new Date(a.updatedAt ?? a.createdAt ?? 0).getTime()
+    )
   );
   await redis.set(storageKey(chatId), filtered);
   return filtered;
@@ -69,18 +73,27 @@ export async function upsertMonitorApplications(
   for (const app of existing) map.set(app.id, app);
 
   for (const app of filterSince(incoming)) {
-    const byUrl = [...map.values()].find((a) => a.url && app.url && a.url === app.url);
-    if (byUrl) {
-      map.set(byUrl.id, { ...byUrl, ...app, id: byUrl.id, updatedAt: new Date().toISOString() });
+    const byUrl = [...map.values()].find((a) => sameJobUrl(a.url, app.url));
+    const byId = map.get(app.id);
+    const existingApp = byUrl ?? byId;
+    if (existingApp) {
+      map.set(existingApp.id, {
+        ...existingApp,
+        ...app,
+        id: existingApp.id,
+        updatedAt: new Date().toISOString(),
+      });
     } else {
       map.set(app.id, app);
     }
   }
 
-  const merged = filterSince([...map.values()]).sort(
-    (a, b) =>
-      new Date(b.updatedAt ?? b.createdAt ?? 0).getTime() -
-      new Date(a.updatedAt ?? a.createdAt ?? 0).getTime()
+  const merged = dedupeApplicationsByUrl(
+    filterSince([...map.values()]).sort(
+      (a, b) =>
+        new Date(b.updatedAt ?? b.createdAt ?? 0).getTime() -
+        new Date(a.updatedAt ?? a.createdAt ?? 0).getTime()
+    )
   );
 
   await redis.set(storageKey(chatId), merged);

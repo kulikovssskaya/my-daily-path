@@ -29,6 +29,12 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Trophy,
   },
   {
+    href: "/applications",
+    label: "Applications",
+    description: "Job tracker & statuses",
+    icon: Briefcase,
+  },
+  {
     href: "/english",
     label: "Daily English",
     description: "English Boost — 10 words/day",
@@ -39,12 +45,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Cooking",
     description: "Fridge & recipes",
     icon: ChefHat,
-  },
-  {
-    href: "/applications",
-    label: "Applications",
-    description: "Job tracker & statuses",
-    icon: Briefcase,
   },
   {
     href: "/knowledge",

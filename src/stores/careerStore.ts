@@ -11,6 +11,11 @@ import type {
 } from "@/types";
 import type { AIJobPosting } from "@/lib/ai/schemas";
 import { uid } from "@/lib/utils";
+import {
+  dedupeApplicationsByUrl,
+  findApplicationByUrl,
+  mergeApplicationsByUrl,
+} from "@/lib/jobDedupe";
 
 const STARTER_CV = `# First Last
 Aspiring Machine Learning Engineer
@@ -35,33 +40,6 @@ const DEFAULT_TRACKER_SETTINGS: JobTrackerSettings = {
   followUpAfterDays: 4,
 };
 
-function mergeApplicationsByUrl(
-  local: JobApplication[],
-  incoming: JobApplication[]
-): JobApplication[] {
-  const map = new Map(local.map((a) => [a.id, a]));
-  for (const app of incoming) {
-    const byUrl = local.find((a) => a.url && app.url && a.url === app.url);
-    const byMonitorId = local.find((a) => a.id === app.id);
-    const existing = byUrl ?? byMonitorId;
-    if (existing) {
-      map.set(existing.id, {
-        ...existing,
-        ...app,
-        id: existing.id,
-        updatedAt: new Date().toISOString(),
-      });
-    } else {
-      map.set(app.id, app);
-    }
-  }
-  return [...map.values()].sort(
-    (a, b) =>
-      new Date(b.updatedAt ?? b.appliedAt ?? b.createdAt ?? 0).getTime() -
-      new Date(a.updatedAt ?? a.appliedAt ?? a.createdAt ?? 0).getTime()
-  );
-}
-
 interface CareerState {
   cvs: CVVersion[];
   postings: JobPosting[];
@@ -85,10 +63,11 @@ interface CareerState {
   setPostings: (jobs: AIJobPosting[]) => void;
 
   addApplication: (a: Omit<JobApplication, "id">) => string;
+  /** Upserts by vacancy URL. Returns id and whether an existing row was updated. */
   addApplicationFromParsed: (
     parsed: ParsedJobPosting,
     status?: ApplicationStatus
-  ) => string;
+  ) => { id: string; updated: boolean };
   updateApplication: (id: string, patch: Partial<JobApplication>) => void;
   setApplicationStatus: (id: string, status: ApplicationStatus) => void;
   removeApplication: (id: string) => void;
@@ -97,6 +76,8 @@ interface CareerState {
   mergeTelegramApplications: (incoming: JobApplication[]) => void;
   /** Replace bot-imported apps (search-job-*) with incoming; drop older than since. */
   syncMonitorApplications: (incoming: JobApplication[], since?: string) => void;
+  /** Collapse local duplicates that share the same vacancy URL. */
+  dedupeApplications: () => void;
   setJobTrackerSettings: (patch: Partial<JobTrackerSettings>) => void;
 
   addPosts: (
@@ -193,45 +174,93 @@ export const useCareerStore = create<CareerState>()(
           })),
         })),
       addApplication: (a) => {
-        const id = uid("app");
         const now = new Date().toISOString();
-        set((s) => ({
-          applications: [
-            {
-              ...a,
-              id,
-              createdAt: a.createdAt ?? now,
-              updatedAt: now,
-              appliedAt:
-                a.appliedAt ??
-                (a.status === "applied" ? now : undefined),
-            },
-            ...s.applications,
-          ],
-        }));
-        return id;
+        let resultId = "";
+        set((s) => {
+          const existing = findApplicationByUrl(s.applications, a.url);
+          if (existing) {
+            resultId = existing.id;
+            return {
+              applications: s.applications.map((x) =>
+                x.id === existing.id
+                  ? {
+                      ...x,
+                      ...a,
+                      id: existing.id,
+                      createdAt: x.createdAt ?? a.createdAt ?? now,
+                      updatedAt: now,
+                      appliedAt:
+                        a.appliedAt ??
+                        x.appliedAt ??
+                        (a.status === "applied" ? now : undefined),
+                    }
+                  : x
+              ),
+            };
+          }
+          resultId = uid("app");
+          return {
+            applications: [
+              {
+                ...a,
+                id: resultId,
+                createdAt: a.createdAt ?? now,
+                updatedAt: now,
+                appliedAt:
+                  a.appliedAt ??
+                  (a.status === "applied" ? now : undefined),
+              },
+              ...s.applications,
+            ],
+          };
+        });
+        return resultId;
       },
       addApplicationFromParsed: (parsed, status = "applied") => {
-        const id = uid("app");
         const now = new Date().toISOString();
-        set((s) => ({
-          applications: [
-            {
-              id,
-              company: parsed.company,
-              role: parsed.role,
-              description: parsed.description,
-              url: parsed.url,
-              source: parsed.source,
-              status,
-              appliedAt: status === "applied" ? now : undefined,
-              createdAt: now,
-              updatedAt: now,
-            },
-            ...s.applications,
-          ],
-        }));
-        return id;
+        let resultId = "";
+        let updated = false;
+        set((s) => {
+          const existing = findApplicationByUrl(s.applications, parsed.url);
+          if (existing) {
+            resultId = existing.id;
+            updated = true;
+            return {
+              applications: s.applications.map((a) =>
+                a.id === existing.id
+                  ? {
+                      ...a,
+                      company: parsed.company || a.company,
+                      role: parsed.role || a.role,
+                      description: parsed.description || a.description,
+                      url: parsed.url || a.url,
+                      source: parsed.source || a.source,
+                      updatedAt: now,
+                    }
+                  : a
+              ),
+            };
+          }
+          resultId = uid("app");
+          return {
+            applications: [
+              {
+                id: resultId,
+                company: parsed.company,
+                role: parsed.role,
+                description: parsed.description,
+                url: parsed.url,
+                source: parsed.source,
+                status,
+                appliedAt: status === "applied" ? now : undefined,
+                createdAt: now,
+                updatedAt: now,
+              },
+              ...s.applications,
+            ],
+          };
+        });
+        return { id: resultId, updated };
       },
       updateApplication: (id, patch) =>
         set((s) => ({
@@ -290,6 +319,10 @@ export const useCareerStore = create<CareerState>()(
             applications: mergeApplicationsByUrl(manual, bot),
           };
         }),
+      dedupeApplications: () =>
+        set((s) => ({
+          applications: dedupeApplicationsByUrl(s.applications),
+        })),
       setJobTrackerSettings: (patch) =>
         set((s) => ({
           jobTrackerSettings: { ...s.jobTrackerSettings, ...patch },

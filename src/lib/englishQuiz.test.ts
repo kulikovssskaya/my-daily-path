@@ -3,7 +3,8 @@ import {
   buildQuizQuestions,
   checkAnswer,
   sessionScore,
-} from "@/lib/englishQuiz";import type { EnglishVocabWord } from "@/types";
+} from "@/lib/englishQuiz";
+import type { EnglishVocabWord } from "@/types";
 
 const words: EnglishVocabWord[] = [
   {
@@ -14,6 +15,7 @@ const words: EnglishVocabWord[] = [
     example: "The stakeholder approved the plan.",
     category: "everyday",
     difficulty: "B1",
+    createdAt: "2026-01-01T00:00:00.000Z",
   },
   {
     id: "w2",
@@ -23,6 +25,7 @@ const words: EnglishVocabWord[] = [
     example: "We will roll out the feature next week.",
     category: "phrasal",
     difficulty: "B1",
+    createdAt: "2026-01-01T00:00:00.000Z",
   },
   {
     id: "w3",
@@ -32,6 +35,7 @@ const words: EnglishVocabWord[] = [
     example: "This sentence never mentions the word.",
     category: "everyday",
     difficulty: "B1",
+    createdAt: "2026-01-01T00:00:00.000Z",
   },
 ];
 

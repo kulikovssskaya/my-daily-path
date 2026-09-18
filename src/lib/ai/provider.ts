@@ -44,7 +44,7 @@ function resolveProvider(): ProviderConfig {
     case "groq":
       return {
         id,
-        model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+        model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
         apiKey: process.env.GROQ_API_KEY,
       };
     case "openai":
@@ -95,6 +95,10 @@ async function openAICompatible(
       temperature: opts.temperature ?? 0.7,
       max_tokens: opts.maxTokens ?? 2048,
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
+      // gpt-oss is a reasoning model; keep effort low so JSON answers stay in content.
+      ...(cfg.id === "groq" && cfg.model.includes("gpt-oss")
+        ? { reasoning_effort: "low" }
+        : {}),
     }),
   });
 

@@ -77,8 +77,8 @@ export function MonitorSyncCard() {
         <div className="mt-2 space-y-2">
           <p>
             After <strong>✅ Отправила</strong> in the bot, the job appears here within ~1
-            minute. Only applications from <strong>{SYNC_SINCE}</strong> onward are kept.
-            Older bot history is ignored.
+            minute. Same vacancy URL is merged with a manual paste (no duplicates). Only
+            applications from <strong>{SYNC_SINCE}</strong> onward are kept.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <input

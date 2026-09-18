@@ -42,13 +42,25 @@ describe("jobAnalytics", () => {
     expect(stats.weeklyCounts).toHaveLength(4);
   });
 
-  it("filters by query and status", () => {
+  it("filters by query, status, and date range", () => {
     const apps = [
-      base({ id: "1", company: "Yandex", role: "Analyst" }),
-      base({ id: "2", company: "Google", role: "Engineer", status: "interview" }),
+      base({ id: "1", company: "Yandex", role: "Analyst", appliedAt: "2026-09-16T10:00:00.000Z" }),
+      base({
+        id: "2",
+        company: "Google",
+        role: "Engineer",
+        status: "interview",
+        appliedAt: "2026-09-18T10:00:00.000Z",
+      }),
+      base({ id: "3", company: "Meta", role: "DS", appliedAt: "2026-09-11T10:00:00.000Z" }),
     ];
     expect(filterApplications(apps, "yandex", "all")).toHaveLength(1);
     expect(filterApplications(apps, "", "interview")).toHaveLength(1);
+    expect(filterApplications(apps, "", "all", "2026-09-18")).toHaveLength(1);
+    expect(filterApplications(apps, "", "all", { from: "2026-09-16", to: "2026-09-18" })).toHaveLength(2);
+    expect(filterApplications(apps, "", "all", { from: "2026-09-17" })).toHaveLength(1);
+    expect(filterApplications(apps, "", "all", { to: "2026-09-11" })).toHaveLength(1);
+    expect(filterApplications(apps, "", "all", { from: "2026-09-12", to: "2026-09-15" })).toHaveLength(0);
   });
 
   it("detects stale applications", () => {

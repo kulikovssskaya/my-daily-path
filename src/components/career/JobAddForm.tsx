@@ -36,8 +36,9 @@ export function JobAddForm() {
   };
 
   const saveParsed = (parsed: ParsedJobPosting) => {
-    addFromParsed(parsed, "applied");
+    const { updated } = addFromParsed(parsed, "applied");
     reset();
+    if (updated) setError("Already in tracker — updated existing entry.");
   };
 
   const addFromUrl = async () => {

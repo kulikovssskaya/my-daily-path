@@ -3,9 +3,16 @@
 import * as React from "react";
 import { JobTrackerDashboard } from "@/components/career/JobTrackerDashboard";
 import { useMounted } from "@/hooks/useMounted";
+import { useCareerStore } from "@/stores/careerStore";
 
 export function ApplicationsWorkspace() {
   const mounted = useMounted();
+  const dedupe = useCareerStore((s) => s.dedupeApplications);
+
+  React.useEffect(() => {
+    if (mounted) dedupe();
+  }, [mounted, dedupe]);
+
   if (!mounted) {
     return (
       <div className="mx-auto max-w-5xl space-y-4">

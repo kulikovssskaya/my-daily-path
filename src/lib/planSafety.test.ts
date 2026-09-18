@@ -6,8 +6,8 @@ describe("sanitizePlanEvents", () => {
     const now = "2026-07-02T12:00:00";
     const result = sanitizePlanEvents(
       [
-        { title: "Old", category: "learning", start: "2026-07-01T09:00:00", end: "2026-07-01T10:00:00" },
-        { title: "Today", category: "learning", start: "2026-07-02T09:00:00", end: "2026-07-02T10:00:00" },
+        { title: "Old", category: "learning", start: "2026-07-01T09:00:00", end: "2026-07-01T10:00:00", priority: 1 },
+        { title: "Today", category: "learning", start: "2026-07-02T09:00:00", end: "2026-07-02T10:00:00", priority: 1 },
       ],
       now
     );
@@ -19,7 +19,7 @@ describe("sanitizePlanEvents", () => {
 
   it("blocks when all events are in the past", () => {
     const result = sanitizePlanEvents(
-      [{ title: "Old", category: "learning", start: "2026-06-01T09:00:00", end: "2026-06-01T10:00:00" }],
+      [{ title: "Old", category: "learning", start: "2026-06-01T09:00:00", end: "2026-06-01T10:00:00", priority: 1 }],
       "2026-07-02T12:00:00"
     );
     expect(result.blocked).toBe(true);

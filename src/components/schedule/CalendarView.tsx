@@ -429,8 +429,8 @@ export function CalendarView() {
         firstDay={1}
         nowIndicator
         height="auto"
-        slotMinTime="06:00:00"
-        slotMaxTime="24:00:00"
+        slotMinTime="09:00:00"
+        slotMaxTime="28:00:00"
         slotDuration="00:30:00"
         slotLabelInterval="01:00:00"
         slotLabelFormat={{ hour: "numeric", minute: "2-digit", hour12: false, omitZeroMinute: true }}

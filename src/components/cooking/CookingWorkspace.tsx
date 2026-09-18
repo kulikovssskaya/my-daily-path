@@ -35,37 +35,8 @@ function formatFridgeAsText(names: string[]): string {
 }
 
 function FridgeCard() {
-  const { fridge, addItem, updateItem, removeItem, applyFridgeCommand } = useCookingStore();
+  const { fridge, addItem, updateItem, removeItem } = useCookingStore();
   const [manual, setManual] = React.useState("");
-  const [nl, setNl] = React.useState("");
-  const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState<string | null>(null);
-
-  const parseNL = async () => {
-    if (!nl.trim()) return;
-    setLoading(true);
-    setError(null);
-    setNote(null);
-    try {
-      const res = await postAI<{
-        data: { add: { name: string; qty?: string }[]; remove: string[]; reasoning?: string };
-      }>("/api/ai/fridge-command", {
-        instruction: nl,
-        fridge: fridge.map((f) => f.name),
-      });
-      const { added, removed } = applyFridgeCommand(res.data.add, res.data.remove);
-      setNl("");
-      setNote(
-        `Added ${added}, removed ${removed}.` +
-          (res.data.reasoning ? ` ${res.data.reasoning}` : "")
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not process the command.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <Card>
@@ -76,30 +47,6 @@ function FridgeCard() {
         <CardTitle className="text-sm">Fridge</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="space-y-2 rounded-lg border border-dashed p-3">
-          <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Sparkles className="size-3.5 text-primary" />
-            AI command — add or remove in any language/format
-          </label>
-          <div className="flex gap-2">
-            <textarea
-              value={nl}
-              onChange={(e) => setNl(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") parseNL();
-              }}
-              rows={2}
-              placeholder="e.g. add 5 eggs and milk · remove chicken · убери яйца, добавь молоко"
-              className="min-w-0 flex-1 resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <Button onClick={parseNL} disabled={loading || !nl.trim()}>
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-            </Button>
-          </div>
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          {note && <p className="text-xs text-muted-foreground">{note}</p>}
-        </div>
-
         <div className="flex gap-2">
           <input
             value={manual}

@@ -132,19 +132,41 @@ export function computeJobTrackerStats(
   };
 }
 
+export type DateRangeFilter = {
+  /** Inclusive YYYY-MM-DD, empty / omitted = no lower bound */
+  from?: string;
+  /** Inclusive YYYY-MM-DD, empty / omitted = no upper bound */
+  to?: string;
+};
+
 export function filterApplications(
   apps: JobApplication[],
   query: string,
-  statusFilter: ApplicationStatus | "all"
+  statusFilter: ApplicationStatus | "all",
+  dateRange: DateRangeFilter | string | "all" = "all"
 ): JobApplication[] {
   const q = query.trim().toLowerCase();
+  const range: DateRangeFilter =
+    dateRange === "all"
+      ? {}
+      : typeof dateRange === "string"
+        ? { from: dateRange, to: dateRange }
+        : dateRange;
+  const from = range.from?.trim() || "";
+  const to = range.to?.trim() || "";
+
   return apps.filter((a) => {
     if (statusFilter !== "all" && a.status !== statusFilter) return false;
+    const dateStr = appliedDateKey(a) ?? "";
+    if (from || to) {
+      if (!dateStr) return false;
+      if (from && dateStr < from) return false;
+      if (to && dateStr > to) return false;
+    }
     if (!q) return true;
     const hay = [a.role, a.company, a.description ?? "", a.url ?? "", a.notes ?? ""]
       .join(" ")
       .toLowerCase();
-    const dateStr = appliedDateKey(a) ?? "";
     return hay.includes(q) || dateStr.includes(q);
   });
 }

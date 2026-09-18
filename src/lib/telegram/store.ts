@@ -1,6 +1,7 @@
 import "server-only";
 import type { JobApplication } from "@/types";
 import { getRedisEnv } from "@/lib/sync/redisEnv";
+import { sameJobUrl } from "@/lib/jobUrl";
 
 const APPS_PREFIX = "mdp:tg:apps:";
 const CHAT_LINK_PREFIX = "mdp:tg:chat:";
@@ -35,8 +36,10 @@ export async function upsertTelegramApplication(
   app: JobApplication
 ): Promise<void> {
   const apps = await getTelegramApplications(chatId);
-  const idx = apps.findIndex((a) => a.id === app.id || (a.url && app.url && a.url === app.url));
-  if (idx >= 0) apps[idx] = { ...apps[idx], ...app };
+  const idx = apps.findIndex(
+    (a) => a.id === app.id || sameJobUrl(a.url, app.url)
+  );
+  if (idx >= 0) apps[idx] = { ...apps[idx], ...app, id: apps[idx].id };
   else apps.unshift(app);
   await saveTelegramApplications(chatId, apps);
 }
