@@ -5,8 +5,9 @@ import { sameJobUrl } from "@/lib/jobUrl";
 import { dedupeApplicationsByUrl } from "@/lib/jobDedupe";
 
 /** Only sync applications on/after this date (YYYY-MM-DD). Older bot history is ignored. */
-export const MONITOR_SYNC_SINCE =
-  process.env.MONITOR_SYNC_SINCE?.trim() || "2026-09-16";
+const SEARCH_START = "2026-09-01";
+const envSince = process.env.MONITOR_SYNC_SINCE?.trim() || SEARCH_START;
+export const MONITOR_SYNC_SINCE = envSince < SEARCH_START ? envSince : SEARCH_START;
 
 function storageKey(chatId: string): string {
   return `mdp:monitor:${chatId}:applications`;

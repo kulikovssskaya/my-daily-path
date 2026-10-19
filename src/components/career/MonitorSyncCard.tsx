@@ -13,7 +13,7 @@ const SYNC_SINCE =
   typeof process.env.NEXT_PUBLIC_MONITOR_SYNC_SINCE === "string" &&
   process.env.NEXT_PUBLIC_MONITOR_SYNC_SINCE.trim()
     ? process.env.NEXT_PUBLIC_MONITOR_SYNC_SINCE.trim()
-    : "2026-09-16";
+    : "2026-09-01";
 
 /** Quiet auto-sync from SearchJob bot after “Отправила” (since SYNC_SINCE only). */
 export function MonitorSyncCard() {

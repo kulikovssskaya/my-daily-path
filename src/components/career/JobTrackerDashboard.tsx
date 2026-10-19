@@ -6,9 +6,8 @@ import { useCareerStore } from "@/stores/careerStore";
 import { filterApplications, STATUS_LABELS_RU, TRACKER_STATUSES } from "@/lib/jobAnalytics";
 import type { ApplicationStatus } from "@/types";
 import { JobAddForm } from "./JobAddForm";
-import { JobStatsWidget } from "./JobStatsWidget";
+import { ApplicationsOverview } from "@/components/applications/ApplicationsOverview";
 import { JobKanbanBoard } from "./JobKanbanBoard";
-import { JobRemindersBanner } from "./JobRemindersBanner";
 import { MonitorSyncCard } from "./MonitorSyncCard";
 
 export function JobTrackerDashboard() {
@@ -37,11 +36,9 @@ export function JobTrackerDashboard() {
 
   return (
     <div className="space-y-6">
+      <ApplicationsOverview applications={applications} />
+
       <JobAddForm />
-
-      <JobStatsWidget applications={applications} />
-
-      <JobRemindersBanner />
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-end gap-2">

@@ -304,7 +304,7 @@ export const useCareerStore = create<CareerState>()(
         })),
       mergeTelegramApplications: (incoming) =>
         set((s) => ({ applications: mergeApplicationsByUrl(s.applications, incoming) })),
-      syncMonitorApplications: (incoming, since = "2026-09-16") =>
+      syncMonitorApplications: (incoming, since = "2026-09-01") =>
         set((s) => {
           const manual = s.applications.filter((a) => {
             if (a.id.startsWith("search-job-")) return false;

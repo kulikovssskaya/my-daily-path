@@ -18,6 +18,18 @@ export interface MonitorVacancyPayload {
   band?: string;
   score?: number;
   comment?: string;
+  /** hh resume label, e.g. "AI-аналитик". */
+  resume?: string;
+  /** hh: employer viewed the response. */
+  viewed?: boolean;
+}
+
+/** Bot-side «пропустила» / «не буду»: not an application, never shown in stats. */
+export function isNotAnApplication(v: MonitorVacancyPayload): boolean {
+  const status = (v.status ?? "").toUpperCase();
+  if (status === "SKIPPED") return true;
+  const isHh = (v.url ?? "").includes("hh.ru") || (v.first_source ?? "").startsWith("hh");
+  return status === "REJECTED_BY_USER" && !isHh;
 }
 
 export function mapMonitorSource(firstSource?: string): JobSource {
@@ -67,5 +79,7 @@ export function monitorVacancyToApplication(v: MonitorVacancyPayload): JobApplic
     updatedAt: v.updated_at ?? v.action_at ?? now,
     coverLetter: cover,
     notes: notesParts.length ? notesParts.join(" ") : undefined,
+    resumeLabel: v.resume || undefined,
+    viewedByEmployer: v.viewed ?? undefined,
   };
 }

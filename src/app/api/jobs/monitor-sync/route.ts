@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  isNotAnApplication,
   monitorVacancyToApplication,
   type MonitorVacancyPayload,
 } from "@/lib/monitor/mapVacancy";
@@ -61,9 +62,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const applications = vacancies.map((v: MonitorVacancyPayload) =>
-      monitorVacancyToApplication(v)
-    );
+    const applications = (vacancies as MonitorVacancyPayload[])
+      .filter((v) => !isNotAnApplication(v))
+      .map((v) => monitorVacancyToApplication(v));
     const saved = replace
       ? await replaceMonitorApplications(chatId, applications)
       : await upsertMonitorApplications(chatId, applications);

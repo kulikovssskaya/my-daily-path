@@ -115,6 +115,10 @@ export interface JobApplication {
   staleDismissedAt?: ISODate;
   /** Added via Telegram bot (for sync). */
   telegramMessageId?: number;
+  /** Which hh.ru resume was used (from hh negotiations sync). */
+  resumeLabel?: string;
+  /** hh.ru: employer opened the response. */
+  viewedByEmployer?: boolean;
 }
 
 /** Parsed vacancy payload from URL or manual paste. */

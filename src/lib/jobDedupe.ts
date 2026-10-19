@@ -30,9 +30,23 @@ function richer(a: JobApplication, b: JobApplication): JobApplication {
     appliedAt: base.appliedAt || other.appliedAt,
     createdAt,
     updatedAt: new Date().toISOString(),
-    // Keep the more advanced pipeline status if statuses differ
-    status: statusRank(base.status) >= statusRank(other.status) ? base.status : other.status,
+    status: mergedStatus(base, other),
   };
+}
+
+/**
+ * base = bot (search-job-*) when present. Bot status comes from hh / the employer,
+ * so it wins, except a manual interview/offer on top of a bot "applied"
+ * (e.g. LinkedIn invite the bot can't see).
+ */
+function mergedStatus(base: JobApplication, other: JobApplication): JobApplication["status"] {
+  if (!base.id.startsWith("search-job-")) {
+    return statusRank(base.status) >= statusRank(other.status) ? base.status : other.status;
+  }
+  if (base.status === "applied" && (other.status === "interview" || other.status === "offer")) {
+    return other.status;
+  }
+  return base.status;
 }
 
 function statusRank(s: JobApplication["status"]): number {
