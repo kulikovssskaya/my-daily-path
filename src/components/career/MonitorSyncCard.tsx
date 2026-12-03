@@ -15,6 +15,9 @@ const SYNC_SINCE =
     ? process.env.NEXT_PUBLIC_MONITOR_SYNC_SINCE.trim()
     : "2026-09-01";
 
+const AUTO_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const AUTO_SYNC_STAMP_KEY = "mdp-monitor-sync-at";
+
 /** Quiet auto-sync from SearchJob bot after “Отправила” (since SYNC_SINCE only). */
 export function MonitorSyncCard() {
   const settings = useCareerStore((s) => s.jobTrackerSettings);
@@ -56,11 +59,24 @@ export function MonitorSyncCard() {
     }
   }, [chatId, syncMonitor]);
 
+  // 2026-11-07: Vercel Hobby paused the project over usage. Each bot sync changed
+  // the career store and re-uploaded the whole blob (incl. CV PDFs) every minute.
+  // Auto-sync now runs at most once per AUTO_SYNC_INTERVAL_MS; "Sync now" is manual.
   React.useEffect(() => {
     if (!chatId) return;
+    let last = 0;
+    try {
+      last = Number(localStorage.getItem(AUTO_SYNC_STAMP_KEY) ?? 0) || 0;
+    } catch {
+      last = 0;
+    }
+    if (Date.now() - last < AUTO_SYNC_INTERVAL_MS) return;
+    try {
+      localStorage.setItem(AUTO_SYNC_STAMP_KEY, String(Date.now()));
+    } catch {
+      /* storage unavailable: still sync once for this page load */
+    }
     void syncFromMonitor();
-    const t = setInterval(() => void syncFromMonitor(), 60_000);
-    return () => clearInterval(t);
   }, [chatId, syncFromMonitor]);
 
   return (
@@ -76,8 +92,8 @@ export function MonitorSyncCard() {
       {open ? (
         <div className="mt-2 space-y-2">
           <p>
-            After <strong>✅ Отправила</strong> in the bot, the job appears here within ~1
-            minute. Same vacancy URL is merged with a manual paste (no duplicates). Only
+            After <strong>✅ Отправила</strong> in the bot, the job appears here after the
+            daily sync (or press <strong>Sync now</strong>). Same vacancy URL is merged with a manual paste (no duplicates). Only
             applications from <strong>{SYNC_SINCE}</strong> onward are kept.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

@@ -29,7 +29,7 @@ import { QuizPanel } from "./QuizPanel";
 import { FinalReviewPanel } from "./FinalReviewPanel";
 import type { EnglishCategory, EnglishVocabWord } from "@/types";
 import { cn } from "@/lib/utils";
-import { collectKnownTerms } from "@/lib/englishVocabMix";
+import { categoryMixTargets, collectKnownTerms } from "@/lib/englishVocabMix";
 
 function StatsBar() {
   const stats = useEnglishStore((s) => s.stats);
@@ -292,8 +292,10 @@ function VocabularyDropPanel() {
         <CardHeader>
           <CardTitle className="text-base">1. Daily Vocabulary Drop</CardTitle>
           <p className="text-sm text-muted-foreground">
-            AI generates {settings.dropPoolSize} fresh words — 50% everyday life, 50%
-            ML/IT. Pick exactly {settings.dailyWordCount} for today.
+            AI generates {settings.dropPoolSize} fresh words —{" "}
+            {categoryMixTargets(settings.dropPoolSize).everydayTarget} everyday life,{" "}
+            {categoryMixTargets(settings.dropPoolSize).techTarget} ML/IT. Pick exactly{" "}
+            {settings.dailyWordCount} for today.
           </p>
         </CardHeader>
         <CardContent className="space-y-4">

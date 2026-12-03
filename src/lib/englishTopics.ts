@@ -1,0 +1,88 @@
+import { shuffled } from "@/lib/englishVocabMix";
+
+/** Everyday-life themes; a few are picked at random per drop to keep words varied. */
+export const EVERYDAY_TOPICS = [
+  "renting a flat and dealing with a landlord",
+  "repairs and things breaking at home",
+  "cooking and recipes",
+  "eating out and ordering food",
+  "supermarket, prices and discounts",
+  "clothes, sizes and returns",
+  "public transport and delays",
+  "driving, taxis and traffic",
+  "airports, flights and luggage",
+  "hotels and booking accommodation",
+  "doctor visits and describing symptoms",
+  "pharmacy and medicine",
+  "sleep, tiredness and energy",
+  "sport, gym and staying fit",
+  "money, budgeting and saving",
+  "banks, cards and payments",
+  "phone, internet provider and subscriptions",
+  "friends, invitations and making plans",
+  "family and relatives",
+  "dating and relationships",
+  "arguments, apologies and making up",
+  "feelings: stress, worry, relief",
+  "small talk with neighbours and strangers",
+  "weather and seasons",
+  "holidays and celebrations",
+  "pets and animals",
+  "hobbies and free time",
+  "films, series and books (talking about them)",
+  "news and opinions in casual conversation",
+  "complaints and customer service",
+  "post, parcels and delivery",
+  "paperwork, documents and queues",
+  "moving to another city or country",
+  "learning languages and studying",
+  "habits, routines and self-improvement",
+  "time management and being late",
+  "remote work life at home (non-technical)",
+  "job interviews and talking about yourself",
+  "phone calls and leaving messages",
+  "giving and asking for advice",
+  "agreeing, disagreeing and persuading",
+  "describing people's character",
+  "describing places and directions",
+  "emergencies, accidents and asking for help",
+  "nature, parks and the outdoors",
+  "cafes, coffee and snacks",
+  "cleaning and organising your space",
+  "gifts and shopping for others",
+] as const;
+
+/** Tech themes for the ML/IT/analytics part. */
+export const TECH_TOPICS = [
+  "SQL and databases",
+  "Python and pandas",
+  "data cleaning and data quality",
+  "A/B testing and statistics",
+  "product metrics and dashboards",
+  "classical ML models and evaluation",
+  "deep learning and neural networks",
+  "LLMs, prompts and RAG",
+  "MLOps and model monitoring",
+  "ETL, data warehouses and pipelines",
+  "git, code review and teamwork",
+  "APIs and backend services",
+  "cloud, deployment and infrastructure",
+  "debugging, incidents and on-call",
+  "agile, sprints and planning meetings",
+  "presenting results to stakeholders",
+  "job search, interviews and CV wording in tech",
+  "forecasting and time series",
+  "recommender systems",
+  "data privacy and security",
+] as const;
+
+export function pickVocabTopics(
+  everydayCount = 5,
+  techCount = 3,
+  rng: () => number = Math.random
+): { everyday: string[]; tech: string[] } {
+  return {
+    everyday: shuffled(EVERYDAY_TOPICS, rng).slice(0, everydayCount),
+    tech: shuffled(TECH_TOPICS, rng).slice(0, techCount),
+  };
+}

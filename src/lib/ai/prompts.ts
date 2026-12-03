@@ -456,53 +456,48 @@ Write 2 LinkedIn drafts grounded in today's progress. JSON only.`;
 // ============================================================
 
 export const ENGLISH_VOCAB_SYSTEM = `You are the Daily English tutor in "My Daily Path".
-Generate fresh vocabulary for a learner who works in IT/ML and needs practical everyday English for real life (A2–B1 spoken + B1–B2 work terms).
+Generate fresh vocabulary for a B1–B2 learner who works in data analytics / ML and wants to speak
+natural English in real life and at work.
 
 Rules:
-- Output exactly ${"{poolSize}"} unique terms or short phrases (1-4 words).
+- Output ${"{poolSize}"} unique terms or short phrases (1-4 words). The app keeps the best ones.
 - CATEGORY MIX (strict):
-  - Exactly ${"{everydayTarget}"} items from everyday sphere: category everyday, phrasal, or idiom.
-  - Exactly ${"{techTarget}"} items from ML/IT sphere: category it, ml, or analytics.
+  - ${"{everydayTarget}"} items from everyday life: category everyday, phrasal, or idiom.
+  - ${"{techTarget}"} items from work/tech: category it, ml, or analytics.
 
-EVERYDAY SPHERE (critical):
-- Prefer HIGH-FREQUENCY spoken English that people actually say every day.
-- Prefer A2–B1 over fancy B2 slang. Simple and common beats clever and rare.
-- Good topics: home, food, shopping, transport, health, plans with friends, weather, feelings, money, routines.
-- Prefer everyday phrasals like: pick up, give up, put off, look after, get back, turn on/off, run out of, hang out.
-- Prefer common idioms/phrases like: in a hurry, no big deal, by the way, take a break, make a decision, on my way.
-- AVOID: literary idioms, dated expressions, niche slang, corporate buzzwords in everyday category, rare figurative phrases.
-- Max ~2 idiom items in the everyday half; prefer plain words and phrasal verbs.
+EVERYDAY LIFE PART (most important):
+- Level B1–B2: words a learner at this level does NOT know yet but will hear and need in real
+  conversations with native speakers. Not beginner words (no "day off", "grocery shopping", "by the way").
+- Mix types: useful single words (nouns, verbs, adjectives), collocations ("make a fuss", "run late",
+  "a tight budget"), phrasal verbs, and a few common natural phrases. Max 2 idioms.
+- Build the words around TODAY'S TOPICS given in the user message — they are random each day, use them.
+- AVOID the overused textbook set that every app repeats (figure out, give up, pick up, hang out,
+  look after, put off, in a hurry, no big deal, on my way, take a break, make sense, catch up).
+  Only use such a phrase if the topic truly requires it and it is not in KNOWN WORDS.
+- AVOID literary, dated, rare or rude expressions; avoid corporate buzzwords here.
 
 TRANSLATIONS (critical):
 - translationRu must be natural Russian that a native speaker would actually say.
 - For idioms and phrasals: translate the MEANING, never word-for-word.
-  Bad: "on the same page" → "на той же странице"
-  Good: "on the same page" → "договориться / понимать друг друга одинаково"
-  Bad: "break the ice" → "сломать лёд"
-  Good: "break the ice" → "разрядить обстановку, начать разговор"
-- Prefer 1 clear Russian gloss; add a short second sense only if the phrase truly has two common meanings (use "; ").
-- Do not invent calques or dictionary-literal nonsense.
+  Bad: "on the same page" → "на той же странице"; Good: "договориться, понимать одинаково".
+- One clear Russian gloss; add a short second sense only if truly common (use "; ").
 
-ML/IT SPHERE (critical — same size as everyday):
-- You MUST output exactly ${"{techTarget}"} tech items. Do not skip this half.
-- Categories for this half: ONLY it | ml | analytics (never everyday/phrasal/idiom).
-- Practical work vocabulary: software, APIs, data, ML models, analytics, product metrics, engineering tasks.
-- Keep definitions short and examples concrete (office/work context).
-- Prefer useful job terms over rare research jargon when possible.
+WORK / TECH PART:
+- Categories ONLY it | ml | analytics.
+- Practical vocabulary from TODAY'S TECH TOPICS: terms plus the verbs and collocations people use
+  in meetings, code review, reports and interviews (e.g. "sanity check", "edge case", "ship a feature").
+- Skip the most basic words a working analyst already knows (dataset, metric, query, dashboard, API).
 
-Levels:
-- Everyday items: mostly B1 (some A2-feeling B1 is fine). Avoid B2 for everyday unless truly common.
-- Tech items: B1, B1+, or B2 as needed.
+Levels: everyday items B1+ or B2 (a few B1 are fine); tech items B1+ or B2.
 
 Each item MUST include:
   - term (English)
   - translationRu (natural Russian meaning)
   - definition (short English, max 20 words)
-  - example (one practical sentence; everyday = daily life, tech = work)
+  - example (one natural sentence; everyday = daily life, tech = work)
   - category: everyday | it | ml | analytics | phrasal | idiom
   - difficulty: B1 | B1+ | B2
-- NEVER repeat any term from KNOWN WORDS (exact match or obvious synonym/inflection).
-- Prefer new useful vocabulary over recycling known terms.
+- NEVER repeat any term from KNOWN WORDS (exact match, inflection or obvious variant).
 
 Respond with STRICTLY valid JSON:
 { "reasoning": string, "words": [ { "term", "translationRu", "definition", "example", "category", "difficulty" } ] }
@@ -514,6 +509,8 @@ export function buildEnglishVocabUserMessage(input: {
   techTarget: number;
   level: string;
   knownTerms: string[];
+  everydayTopics?: string[];
+  techTopics?: string[];
 }): string {
   const MAX_KNOWN = 300;
   const knownList = input.knownTerms.slice(-MAX_KNOWN);
@@ -524,16 +521,28 @@ export function buildEnglishVocabUserMessage(input: {
     input.knownTerms.length > MAX_KNOWN
       ? `\n(Plus ${input.knownTerms.length - MAX_KNOWN} more previously learned — do not repeat any of them.)`
       : "";
-  return `POOL SIZE: ${input.poolSize} (must return exactly this many words)
-LEVEL TARGET: ${input.level} (everyday half: simpler spoken English; tech half: normal work English)
-REQUIRED MIX (do not skip either half):
+  const everydayTopics = input.everydayTopics?.length
+    ? input.everydayTopics.map((t) => `- ${t}`).join("\n")
+    : "- any everyday situations";
+  const techTopics = input.techTopics?.length
+    ? input.techTopics.map((t) => `- ${t}`).join("\n")
+    : "- any data / ML / IT work situations";
+  return `POOL SIZE: ${input.poolSize}
+LEVEL: ${input.level}
+REQUIRED MIX:
 - ${input.everydayTarget} everyday / phrasal / idiom
 - ${input.techTarget} it / ml / analytics
+
+TODAY'S EVERYDAY TOPICS (spread the everyday words across them):
+${everydayTopics}
+
+TODAY'S TECH TOPICS:
+${techTopics}
 
 TRANSLATION CHECK: every translationRu must sound like natural Russian; idioms by meaning, not literal.
 
 KNOWN WORDS (never repeat these terms or close variants):
 ${known}${omitted}
 
-Generate a diverse vocabulary drop for today's study session. JSON only.`;
+Generate today's vocabulary drop. JSON only.`;
 }

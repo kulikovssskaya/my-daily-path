@@ -4,7 +4,27 @@ export const EVERYDAY_CATEGORIES = ["everyday", "phrasal", "idiom"] as const;
 export const TECH_CATEGORIES = ["it", "ml", "analytics"] as const;
 
 export function normalizeEnglishTerm(term: string): string {
-  return term.trim().toLowerCase();
+  return term
+    .trim()
+    .toLowerCase()
+    .replace(/^to\s+/, "")
+    .replace(/[’']/g, "'")
+    .replace(/[.!?,;:"()]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Share of tech (ML/IT/analytics) words in a drop: 7 of 20. */
+export const TECH_SHARE = 7 / 20;
+
+/** Fisher–Yates shuffle (copy). */
+export function shuffled<T>(arr: readonly T[], rng: () => number = Math.random): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 export function isEverydayCategory(category: EnglishCategory): boolean {
@@ -19,8 +39,8 @@ export function categoryMixTargets(poolSize: number): {
   everydayTarget: number;
   techTarget: number;
 } {
-  const everydayTarget = Math.floor(poolSize / 2);
-  return { everydayTarget, techTarget: poolSize - everydayTarget };
+  const techTarget = Math.round(poolSize * TECH_SHARE);
+  return { everydayTarget: poolSize - techTarget, techTarget };
 }
 
 type VocabItem = Pick<
@@ -70,13 +90,14 @@ function fillSphere(
   return out;
 }
 
-/** Enforce exact poolSize with 50/50 everyday vs ML/IT. */
+/** Enforce exact poolSize with the everyday / ML-IT mix (13 + 7 for 20). */
 export function finalizeVocabDrop(
   rawWords: VocabItem[],
   poolSize: number,
   knownTerms: string[],
   fallbackEveryday: VocabItem[],
-  fallbackTech: VocabItem[]
+  fallbackTech: VocabItem[],
+  rng: () => number = Math.random
 ): VocabItem[] {
   const known = new Set(knownTerms.map(normalizeEnglishTerm));
   const { everydayTarget, techTarget } = categoryMixTargets(poolSize);
@@ -85,8 +106,9 @@ export function finalizeVocabDrop(
   const fresh = dedupeItems(rawWords);
   const freshEveryday = fresh.filter((w) => isEverydayCategory(w.category));
   const freshTech = fresh.filter((w) => isTechCategory(w.category));
-  const fbEveryday = dedupeItems(fallbackEveryday);
-  const fbTech = dedupeItems(fallbackTech);
+  // Shuffle fallback packs so offline / padded drops differ day to day.
+  const fbEveryday = shuffled(dedupeItems(fallbackEveryday), rng);
+  const fbTech = shuffled(dedupeItems(fallbackTech), rng);
 
   const everyday = fillSphere(
     everydayTarget,
@@ -96,7 +118,7 @@ export function finalizeVocabDrop(
   );
   const tech = fillSphere(techTarget, [freshTech, fbTech], used, known);
 
-  return [...everyday, ...tech].slice(0, poolSize);
+  return shuffled([...everyday, ...tech], rng).slice(0, poolSize);
 }
 
 export function collectKnownTerms(

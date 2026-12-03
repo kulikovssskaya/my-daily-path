@@ -167,7 +167,7 @@ export const englishVocabItemSchema = z.object({
 
 export const englishVocabDropSchema = z.object({
   reasoning: z.string().default(""),
-  words: z.array(englishVocabItemSchema).min(10).max(30),
+  words: z.array(englishVocabItemSchema).min(10).max(40),
 });
 export type EnglishVocabDrop = z.infer<typeof englishVocabDropSchema>;
 

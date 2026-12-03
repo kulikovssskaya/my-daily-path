@@ -5,6 +5,7 @@ import {
   finalizeVocabDrop,
   isEverydayCategory,
   isTechCategory,
+  normalizeEnglishTerm,
 } from "./englishVocabMix";
 import {
   getFallbackEverydayPack,
@@ -12,12 +13,26 @@ import {
 } from "./englishConstants";
 
 describe("englishVocabMix", () => {
-  it("targets an even everyday/tech split", () => {
-    expect(categoryMixTargets(20)).toEqual({ everydayTarget: 10, techTarget: 10 });
-    expect(categoryMixTargets(23)).toEqual({ everydayTarget: 11, techTarget: 12 });
+  it("targets 13 everyday + 7 tech for a pool of 20", () => {
+    expect(categoryMixTargets(20)).toEqual({ everydayTarget: 13, techTarget: 7 });
+    expect(categoryMixTargets(30)).toEqual({ everydayTarget: 19, techTarget: 11 });
   });
 
-  it("filters known terms and keeps a 50/50 mix", () => {
+  it("normalizes terms for known-word matching", () => {
+    expect(normalizeEnglishTerm("  To Figure Out! ")).toBe("figure out");
+  });
+
+  it("does not return the same fallback drop every time", () => {
+    const run = () =>
+      finalizeVocabDrop([], 20, [], getFallbackEverydayPack(), getFallbackTechPack())
+        .map((w) => w.term)
+        .sort()
+        .join("|");
+    const drops = new Set(Array.from({ length: 5 }, run));
+    expect(drops.size).toBeGreaterThan(1);
+  });
+
+  it("filters known terms and keeps the everyday/tech mix", () => {
     const words = finalizeVocabDrop(
       [
         {
@@ -41,11 +56,11 @@ describe("englishVocabMix", () => {
 
     const everyday = words.filter((w) => isEverydayCategory(w.category)).length;
     const tech = words.filter((w) => isTechCategory(w.category)).length;
-    expect(everyday).toBe(3);
-    expect(tech).toBe(3);
+    expect(everyday).toBe(4);
+    expect(tech).toBe(2);
   });
 
-  it("pads to full pool with 50/50 when AI returns only everyday words", () => {
+  it("pads to full pool with 13/7 when AI returns only everyday words", () => {
     const words = finalizeVocabDrop(
       [
         {
@@ -72,8 +87,8 @@ describe("englishVocabMix", () => {
     );
 
     expect(words).toHaveLength(20);
-    expect(words.filter((w) => isEverydayCategory(w.category))).toHaveLength(10);
-    expect(words.filter((w) => isTechCategory(w.category))).toHaveLength(10);
+    expect(words.filter((w) => isEverydayCategory(w.category))).toHaveLength(13);
+    expect(words.filter((w) => isTechCategory(w.category))).toHaveLength(7);
   });
 
   it("collects known terms from vocabulary and history", () => {
