@@ -13,7 +13,7 @@ import { pickVocabTopics } from "@/lib/englishTopics";
 
 /** Extra words requested from the model so known/duplicate ones can be dropped. */
 const EXTRA_EVERYDAY = 5;
-const EXTRA_TECH = 3;
+const EXTRA_TECH = 1;
 
 export const runtime = "nodejs";
 
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
     const askEveryday = everydayTarget + EXTRA_EVERYDAY;
     const askTech = techTarget + EXTRA_TECH;
     const askTotal = askEveryday + askTech;
-    const topics = pickVocabTopics(5, 3);
+    const topics = pickVocabTopics(7, 1);
     const result = await runStructured({
       system: resolveEnglishVocabSystem(askTotal, askEveryday, askTech),
       user: buildEnglishVocabUserMessage({

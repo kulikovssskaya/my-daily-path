@@ -38,8 +38,6 @@ export const EVERYDAY_TOPICS = [
   "learning languages and studying",
   "habits, routines and self-improvement",
   "time management and being late",
-  "remote work life at home (non-technical)",
-  "job interviews and talking about yourself",
   "phone calls and leaving messages",
   "giving and asking for advice",
   "agreeing, disagreeing and persuading",

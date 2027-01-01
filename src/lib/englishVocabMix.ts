@@ -14,8 +14,8 @@ export function normalizeEnglishTerm(term: string): string {
     .trim();
 }
 
-/** Share of tech (ML/IT/analytics) words in a drop: 7 of 20. */
-export const TECH_SHARE = 7 / 20;
+/** Share of tech (ML/IT/analytics) words in a drop: 2 of 20, the rest is everyday life. */
+export const TECH_SHARE = 2 / 20;
 
 /** Fisher–Yates shuffle (copy). */
 export function shuffled<T>(arr: readonly T[], rng: () => number = Math.random): T[] {
@@ -90,7 +90,7 @@ function fillSphere(
   return out;
 }
 
-/** Enforce exact poolSize with the everyday / ML-IT mix (13 + 7 for 20). */
+/** Enforce exact poolSize with the everyday / ML-IT mix (18 + 2 for 20). */
 export function finalizeVocabDrop(
   rawWords: VocabItem[],
   poolSize: number,

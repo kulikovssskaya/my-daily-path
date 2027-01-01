@@ -82,6 +82,21 @@ describe("warmupWords", () => {
   });
 });
 
+describe("everyday words come first", () => {
+  it("in the warm-up", () => {
+    const now = new Date(2027, 0, 5, 12);
+    const w = (id: string, category: string) => ({ id, term: id, category }) as EnglishVocabWord;
+    const r = (id: string, day: number) =>
+      ({ wordId: id, term: id, nextReviewAt: `2027-01-0${day}T00:00:00.000Z` }) as EnglishWordSRS;
+    const words = warmupWords(
+      [w("api", "it"), w("kettle", "everyday"), w("put off", "phrasal")],
+      { api: r("api", 1), kettle: r("kettle", 3), "put off": r("put off", 2) },
+      now
+    );
+    expect(words.map((x) => x.id)).toEqual(["put off", "kettle", "api"]);
+  });
+});
+
 describe("activities sync", () => {
   it("keeps lessons from both devices", () => {
     const blob = (id: string, day: number) =>

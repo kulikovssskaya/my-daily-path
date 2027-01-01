@@ -13,9 +13,9 @@ import {
 } from "./englishConstants";
 
 describe("englishVocabMix", () => {
-  it("targets 13 everyday + 7 tech for a pool of 20", () => {
-    expect(categoryMixTargets(20)).toEqual({ everydayTarget: 13, techTarget: 7 });
-    expect(categoryMixTargets(30)).toEqual({ everydayTarget: 19, techTarget: 11 });
+  it("targets 18 everyday + 2 tech for a pool of 20", () => {
+    expect(categoryMixTargets(20)).toEqual({ everydayTarget: 18, techTarget: 2 });
+    expect(categoryMixTargets(30)).toEqual({ everydayTarget: 27, techTarget: 3 });
   });
 
   it("normalizes terms for known-word matching", () => {
@@ -56,11 +56,11 @@ describe("englishVocabMix", () => {
 
     const everyday = words.filter((w) => isEverydayCategory(w.category)).length;
     const tech = words.filter((w) => isTechCategory(w.category)).length;
-    expect(everyday).toBe(4);
-    expect(tech).toBe(2);
+    expect(everyday).toBe(5);
+    expect(tech).toBe(1);
   });
 
-  it("pads to full pool with 13/7 when AI returns only everyday words", () => {
+  it("pads to full pool with 18/2 when AI returns only everyday words", () => {
     const words = finalizeVocabDrop(
       [
         {
@@ -87,8 +87,8 @@ describe("englishVocabMix", () => {
     );
 
     expect(words).toHaveLength(20);
-    expect(words.filter((w) => isEverydayCategory(w.category))).toHaveLength(13);
-    expect(words.filter((w) => isTechCategory(w.category))).toHaveLength(7);
+    expect(words.filter((w) => isEverydayCategory(w.category))).toHaveLength(18);
+    expect(words.filter((w) => isTechCategory(w.category))).toHaveLength(2);
   });
 
   it("collects known terms from vocabulary and history", () => {

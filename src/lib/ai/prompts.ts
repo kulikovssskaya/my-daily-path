@@ -456,8 +456,8 @@ Write 2 LinkedIn drafts grounded in today's progress. JSON only.`;
 // ============================================================
 
 export const ENGLISH_VOCAB_SYSTEM = `You are the Daily English tutor in "My Daily Path".
-Generate fresh vocabulary for a B1–B2 learner who works in data analytics / ML and wants to speak
-natural English in real life and at work.
+Generate fresh vocabulary for a B1–B2 learner who wants to speak natural English in everyday life:
+at home, with friends, in shops, while travelling. Work vocabulary is a small extra.
 
 Rules:
 - Output ${"{poolSize}"} unique terms or short phrases (1-4 words). The app keeps the best ones.
@@ -474,7 +474,8 @@ EVERYDAY LIFE PART (most important):
 - AVOID the overused textbook set that every app repeats (figure out, give up, pick up, hang out,
   look after, put off, in a hurry, no big deal, on my way, take a break, make sense, catch up).
   Only use such a phrase if the topic truly requires it and it is not in KNOWN WORDS.
-- AVOID literary, dated, rare or rude expressions; avoid corporate buzzwords here.
+- AVOID literary, dated, rare or rude expressions.
+- NO office, business, IT or career words in this part, and no work scenes in its examples.
 
 TRANSLATIONS (critical):
 - translationRu must be natural Russian that a native speaker would actually say.

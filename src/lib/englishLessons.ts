@@ -6,6 +6,7 @@ import type {
   EnglishWordSRS,
 } from "@/types";
 import { isDueForReview, todayDateKey } from "@/lib/englishSrs";
+import { isTechCategory } from "@/lib/englishVocabMix";
 
 export interface EnglishVideo {
   id: string;
@@ -146,7 +147,7 @@ export function lessonStreak(dateKeys: string[], now = new Date()): number {
 
 export const WARMUP_SIZE = 5;
 
-/** Most overdue words for today's warm-up, minus those already repeated today. */
+/** Due words for today's warm-up, minus those already repeated today. */
 export function warmupWords(
   vocabulary: EnglishVocabWord[],
   srs: Record<string, EnglishWordSRS>,
@@ -160,7 +161,13 @@ export function warmupWords(
   const byId = new Map(vocabulary.map((w) => [w.id, w]));
   return all
     .filter((r) => isDueForReview(r, now) && byId.has(r.wordId))
-    .sort((a, b) => a.nextReviewAt.localeCompare(b.nextReviewAt))
+    .map((r) => ({ due: r.nextReviewAt, word: byId.get(r.wordId)! }))
+    // Everyday words first, work words when there are no others left.
+    .sort(
+      (a, b) =>
+        Number(isTechCategory(a.word.category)) - Number(isTechCategory(b.word.category)) ||
+        a.due.localeCompare(b.due)
+    )
     .slice(0, Math.max(0, WARMUP_SIZE - doneToday))
-    .map((r) => byId.get(r.wordId)!);
+    .map((x) => x.word);
 }

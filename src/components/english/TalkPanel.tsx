@@ -7,7 +7,7 @@ import { useDraft } from "@/hooks/useDraft";
 import { postAI } from "@/lib/aiClient";
 import type { EnglishFeedback } from "@/lib/ai/schemas";
 import { ENGLISH_SITUATIONS, pickNext, type EnglishSituation } from "@/lib/englishLessons";
-import { shuffled } from "@/lib/englishVocabMix";
+import { isTechCategory, shuffled } from "@/lib/englishVocabMix";
 import { cn } from "@/lib/utils";
 import { useEnglishStore } from "@/stores/englishStore";
 import type { EnglishVocabWord } from "@/types";
@@ -22,14 +22,15 @@ interface Turn {
   feedback: EnglishFeedback;
 }
 
-/** Three words learned lately, to use in the conversation. */
+/** Three everyday words learned lately, to use in the conversation. */
 function wordsToUse(): EnglishVocabWord[] {
   const { srs, vocabulary } = useEnglishStore.getState();
   const recent = Object.values(srs)
     .sort((a, b) => (b.lastReviewedAt ?? "").localeCompare(a.lastReviewedAt ?? ""))
-    .slice(0, 20)
     .map((r) => vocabulary.find((w) => w.id === r.wordId))
-    .filter((w): w is EnglishVocabWord => Boolean(w));
+    // Situations are from everyday life, so work terms do not fit them.
+    .filter((w): w is EnglishVocabWord => w !== undefined && !isTechCategory(w.category))
+    .slice(0, 20);
   return shuffled(recent).slice(0, 3);
 }
 
