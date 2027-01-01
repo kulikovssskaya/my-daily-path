@@ -15,6 +15,7 @@ import {
   dedupeApplicationsByUrl,
   findApplicationByUrl,
   mergeApplicationsByUrl,
+  slimBotApplication,
 } from "@/lib/jobDedupe";
 
 const STARTER_CV = `# First Last
@@ -359,6 +360,9 @@ export const useCareerStore = create<CareerState>()(
 
       setLinkedInConnected: (v) => set({ linkedInConnected: v }),
     }),
-    { name: "mdp-career" }
+    {
+      name: "mdp-career",
+      partialize: (s) => ({ ...s, applications: s.applications.map(slimBotApplication) }),
+    }
   )
 );

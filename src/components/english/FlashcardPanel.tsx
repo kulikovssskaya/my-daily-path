@@ -50,7 +50,7 @@ function StudyWordRow({
 
           <div>
             <label className="text-xs font-medium text-muted-foreground">
-              Your example (optional)
+              Your example
             </label>
             <textarea
               value={exampleDraft}
@@ -59,8 +59,7 @@ function StudyWordRow({
                 onExampleChange(e.target.value);
               }}
               rows={2}
-              placeholder="Write your own sentence..."
-              className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
         </div>
@@ -83,11 +82,7 @@ export function FlashcardPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">2A. Study list ({total} words)</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Your {total} selected words — read through the full list. Add your own examples if
-          you like, then continue to matching.
-        </p>
+        <CardTitle className="text-base">Read the words</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {words.map((word, index) => (

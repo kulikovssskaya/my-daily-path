@@ -10,7 +10,7 @@ const CalendarView = dynamic(
     ssr: false,
     loading: () => (
       <div className="flex min-h-[320px] items-center justify-center text-sm text-muted-foreground">
-        Loading calendar…
+        Loading…
       </div>
     ),
   }
@@ -55,10 +55,8 @@ class CalendarErrorBoundary extends React.Component<
 
 export function CalendarWorkspace() {
   return (
-    <div className="mx-auto max-w-6xl">
-      <CalendarErrorBoundary>
-        <CalendarView />
-      </CalendarErrorBoundary>
-    </div>
+    <CalendarErrorBoundary>
+      <CalendarView />
+    </CalendarErrorBoundary>
   );
 }

@@ -7,6 +7,7 @@ export interface SchedulePersistSlice {
   events: ScheduleEvent[];
   habits: Habit[];
   deletedHabitIds?: Record<string, string>;
+  deletedEventIds?: Record<string, string>;
 }
 
 /** Normalize persisted JSON (wrapper or flat) into schedule slice fields. */
@@ -16,6 +17,7 @@ export function parseSchedulePersistSlice(persisted: unknown): SchedulePersistSl
     events?: ScheduleEvent[];
     habits?: Habit[];
     deletedHabitIds?: Record<string, string>;
+    deletedEventIds?: Record<string, string>;
   };
   const state = wrapper.state ?? wrapper;
   return {
@@ -24,6 +26,10 @@ export function parseSchedulePersistSlice(persisted: unknown): SchedulePersistSl
     deletedHabitIds:
       state.deletedHabitIds && typeof state.deletedHabitIds === "object"
         ? state.deletedHabitIds
+        : {},
+    deletedEventIds:
+      state.deletedEventIds && typeof state.deletedEventIds === "object"
+        ? state.deletedEventIds
         : {},
   };
 }
@@ -40,6 +46,7 @@ export function migrateSchedulePersistSlice(persisted: unknown): SchedulePersist
       lockedAt: undefined,
     })),
     deletedHabitIds: slice.deletedHabitIds ?? {},
+    deletedEventIds: slice.deletedEventIds ?? {},
   };
 }
 

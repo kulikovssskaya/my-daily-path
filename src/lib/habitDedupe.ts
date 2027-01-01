@@ -37,8 +37,12 @@ export function eventDuplicatesHabit(ev: ScheduleEvent, habits: Habit[]): boolea
   );
 }
 
-/** Hide planner echoes of habits (same title on the same day, even at a different time). */
+/**
+ * Hide planner echoes of habits (same title on the same day, even at a different time).
+ * Finished sessions are real records, so they always stay visible.
+ */
 export function eventEchoesHabitOnDay(ev: ScheduleEvent, habits: Habit[]): boolean {
+  if (ev.status !== "planned") return false;
   if (eventDuplicatesHabit(ev, habits)) return true;
   const [y, m, d] = ev.start.slice(0, 10).split("-").map(Number);
   const occs = habitOccurrencesForDate(habits, new Date(y, m - 1, d));

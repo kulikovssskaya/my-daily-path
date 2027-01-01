@@ -16,6 +16,8 @@ const KB_DIR = path.join(process.cwd(), "knowledge-base");
 
 export interface KbArticleMeta {
   slug: string;
+  /** First-level directory, see FOLDER_TITLES. */
+  folder: string;
   title: string;
   section: string;
   summary: string;
@@ -30,25 +32,19 @@ export interface KbArticle extends KbArticleMeta {
   body: string;
 }
 
-/** Sections that are planned but not yet imported from Notion. */
-export interface PlannedSection {
-  section: string;
-  notion: string;
-}
+/**
+ * Folders = first-level directories of `knowledge-base/`. To add one, create a directory
+ * with `.md` files; list it here only to give it a nicer title.
+ */
+const FOLDER_TITLES: Record<string, string> = {
+  "ml-analytics": "ML и аналитика",
+};
 
-export const PLANNED_SECTIONS: PlannedSection[] = [
-  { section: "Вводные", notion: "https://peat-possum-c31.notion.site/1d17ef40048944a9b40f4c92ea0715f3" },
-  { section: "Python", notion: "https://peat-possum-c31.notion.site/Python-929e0fa837974c6a835fab17ab457829" },
-  { section: "Pandas", notion: "https://peat-possum-c31.notion.site/Pandas-0ddba042bbd8453aa941c2ff4ba7f2eb" },
-  { section: "Matplotlib", notion: "https://peat-possum-c31.notion.site/Matplotlib-2198b85aafc080f7899dcc6a5125203a" },
-  { section: "Алгоритмы", notion: "https://peat-possum-c31.notion.site/2578b85aafc08054a739c0393d413331" },
-  { section: "Modeling", notion: "https://peat-possum-c31.notion.site/Modeling-2318b85aafc08070b0d4f17c57b716d5" },
-  { section: "БД", notion: "https://peat-possum-c31.notion.site/7ddb789631fc4ad1aaa151542278c53e" },
-  { section: "API", notion: "https://peat-possum-c31.notion.site/API-e8ff36bbf9cc4035b2eb7cfd87c0ca59" },
-  { section: "Airflow", notion: "https://peat-possum-c31.notion.site/Airflow-2998b85aafc08035922bd5a31fda0881" },
-  { section: "Marketing", notion: "https://peat-possum-c31.notion.site/Marketing-24c8b85aafc080a2a1abeb5f17066d2f" },
-  { section: "Deployment", notion: "https://peat-possum-c31.notion.site/Deployment-2858b85aafc0806e8f07ec1086cc06cf" },
-];
+export interface KbFolder {
+  id: string;
+  title: string;
+  articles: KbArticleMeta[];
+}
 
 function walk(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -94,8 +90,10 @@ function parse(file: string): KbArticle {
   const raw = fs.readFileSync(file, "utf8");
   const { data, content } = matter(raw);
   const slug = path.basename(file, ".md");
+  const [folder, ...rest] = path.relative(KB_DIR, file).split(path.sep);
   return {
     slug,
+    folder: rest.length > 0 ? folder : "other",
     title: typeof data.title === "string" ? data.title : slug,
     section: typeof data.section === "string" ? data.section : "Прочее",
     summary: typeof data.summary === "string" ? data.summary : deriveSummary(content),
@@ -124,8 +122,16 @@ export function getArticle(slug: string): KbArticle | null {
   return file ? parse(file) : null;
 }
 
-/** Planned sections that don't yet have an imported article. */
-export function getPendingSections(): PlannedSection[] {
-  const importedSections = new Set(getAllArticles().map((a) => a.section));
-  return PLANNED_SECTIONS.filter((p) => !importedSections.has(p.section));
+export function folderTitle(id: string): string {
+  return FOLDER_TITLES[id] ?? id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " ");
+}
+
+export function getFolders(): KbFolder[] {
+  const byId = new Map<string, KbArticleMeta[]>();
+  for (const article of getAllArticles()) {
+    byId.set(article.folder, [...(byId.get(article.folder) ?? []), article]);
+  }
+  return [...byId]
+    .map(([id, articles]) => ({ id, title: folderTitle(id), articles }))
+    .sort((a, b) => a.title.localeCompare(b.title, "ru"));
 }

@@ -73,3 +73,18 @@ describe("isMeaningfulBlob", () => {
     expect(isMeaningfulBlob("mdp-english", raw)).toBe(false);
   });
 });
+
+describe("stores without field merge", () => {
+  const two = JSON.stringify({ state: { fridge: [{ id: "a" }, { id: "b" }], recipes: [] } });
+  const one = JSON.stringify({ state: { fridge: [{ id: "a" }], recipes: [] } });
+
+  it("keeps a deletion made on top of the latest version", () => {
+    const merged = mergeBlobsSafely({ "mdp-cooking": two }, { "mdp-cooking": one }, () => true);
+    expect(merged["mdp-cooking"]).toBe(one);
+  });
+
+  it("protects the longer copy when the incoming one may be outdated", () => {
+    const merged = mergeBlobsSafely({ "mdp-cooking": two }, { "mdp-cooking": one });
+    expect(merged["mdp-cooking"]).toBe(two);
+  });
+});

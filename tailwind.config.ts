@@ -13,7 +13,12 @@ const config: Config = {
       screens: { "2xl": "1400px" },
     },
     extend: {
+      fontFamily: {
+        sans: ["var(--font-latin)", "var(--font-cyrillic)", "system-ui", "sans-serif"],
+      },
       colors: {
+        canvas: "hsl(var(--canvas))",
+        positive: "hsl(var(--positive))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

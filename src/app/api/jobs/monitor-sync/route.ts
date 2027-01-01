@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { slimBotApplication } from "@/lib/jobDedupe";
+import { verifySyncRequest } from "@/lib/sync/syncAuthServer";
 import {
   isNotAnApplication,
   monitorVacancyToApplication,
@@ -20,15 +22,22 @@ function checkSecret(req: Request): boolean {
   return header === `Bearer ${secret}`;
 }
 
-/** Pull applications synced from SearchJob monitor (since MONITOR_SYNC_SINCE). */
+/**
+ * Pull applications synced from SearchJob monitor (since MONITOR_SYNC_SINCE).
+ * Needs the personal sync code: the chat id ships in the public bundle, so it is not a secret.
+ */
 export async function GET(req: Request) {
+  if (!verifySyncRequest(req)) {
+    return NextResponse.json({ error: "Sync code required", needsKey: true }, { status: 401 });
+  }
+
   const chatId = new URL(req.url).searchParams.get("chatId")?.trim();
   if (!chatId) {
     return NextResponse.json({ error: "chatId required" }, { status: 400 });
   }
 
   try {
-    const applications = await getMonitorApplications(chatId);
+    const applications = (await getMonitorApplications(chatId)).map(slimBotApplication);
     return NextResponse.json({
       applications,
       since: MONITOR_SYNC_SINCE,

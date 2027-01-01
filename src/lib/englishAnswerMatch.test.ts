@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   matchesEnglishTerm,
   matchesTranslation,
-  matchesFinalReviewAnswer,
 } from "./englishAnswerMatch";
 
 describe("englishAnswerMatch", () => {
@@ -24,12 +23,8 @@ describe("englishAnswerMatch", () => {
     expect(matchesTranslation("разложить на части", "разобрать")).toBe(true);
   });
 
-  it("final review accepts term or translation", () => {
-    expect(
-      matchesFinalReviewAnswer("stakeholder", "stakeholder", "заинтересованная сторона")
-    ).toBe(true);
-    expect(
-      matchesFinalReviewAnswer("заинтересованная", "stakeholder", "заинтересованная сторона")
-    ).toBe(true);
+  it("does not accept the English term shown on the card as its translation", () => {
+    expect(matchesTranslation("stakeholder", "заинтересованная сторона")).toBe(false);
+    expect(matchesTranslation("заинтересованная", "заинтересованная сторона")).toBe(true);
   });
 });

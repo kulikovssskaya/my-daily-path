@@ -32,6 +32,7 @@ export function flushPersistedStoresToLocalStorage() {
     events: schedule.events,
     habits: schedule.habits,
     deletedHabitIds: schedule.deletedHabitIds ?? {},
+    deletedEventIds: schedule.deletedEventIds ?? {},
   }, 5);
 
   const english = useEnglishStore.getState();

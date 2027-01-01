@@ -37,6 +37,7 @@ interface ScheduleState {
   events: ScheduleEvent[];
   habits: Habit[];
   deletedHabitIds: Record<string, string>;
+  deletedEventIds: Record<string, string>;
   /** Undo history (not persisted). */
   past: Snapshot[];
 
@@ -108,6 +109,7 @@ export const useScheduleStore = create<ScheduleState>()(
       events: [],
       habits: [],
       deletedHabitIds: {},
+      deletedEventIds: {},
       past: [],
 
       addEvent: (e) => {
@@ -158,6 +160,7 @@ export const useScheduleStore = create<ScheduleState>()(
           return {
             past: pushHistory(s),
             events: s.events.filter((x) => x.id !== id),
+            deletedEventIds: { ...s.deletedEventIds, [id]: touchTimestamp() },
           };
         }),
 
@@ -313,9 +316,15 @@ export const useScheduleStore = create<ScheduleState>()(
         set((s) => {
           if (s.past.length === 0) return s;
           const prev = s.past[s.past.length - 1];
+          // Restored items must outlive their tombstones, or the next sync drops them.
+          const now = touchTimestamp();
+          const revive = <T extends { id: string }>(items: T[], current: T[]) => {
+            const have = new Set(current.map((x) => x.id));
+            return items.map((x) => (have.has(x.id) ? x : { ...x, lastModifiedAt: now }));
+          };
           return {
-            events: prev.events,
-            habits: prev.habits,
+            events: revive(prev.events, s.events),
+            habits: revive(prev.habits, s.habits),
             past: s.past.slice(0, -1),
           };
         }),
@@ -345,7 +354,7 @@ export const useScheduleStore = create<ScheduleState>()(
         const state = p.state ?? p;
         const persistedSlice = parseSchedulePersistSlice(state);
         const merged = mergeSchedulePersistStates(
-          { events: [], habits: [], deletedHabitIds: {} },
+          { events: [], habits: [], deletedHabitIds: {}, deletedEventIds: {} },
           persistedSlice
         );
         return {
@@ -353,6 +362,7 @@ export const useScheduleStore = create<ScheduleState>()(
           events: merged.events,
           habits: merged.habits,
           deletedHabitIds: merged.deletedHabitIds ?? {},
+          deletedEventIds: merged.deletedEventIds ?? {},
         };
       },
       version: 5,
@@ -365,6 +375,7 @@ export const useScheduleStore = create<ScheduleState>()(
         events: s.events,
         habits: s.habits,
         deletedHabitIds: s.deletedHabitIds,
+        deletedEventIds: s.deletedEventIds,
       }),
     }
   )

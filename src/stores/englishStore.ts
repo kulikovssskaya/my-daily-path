@@ -19,7 +19,7 @@ import {
 } from "@/lib/englishSrs";
 import { aiWordToDomain } from "@/lib/englishConstants";
 import { buildQuizQuestions, sessionScore, checkAnswer } from "@/lib/englishQuiz";
-import { matchesFinalReviewAnswer } from "@/lib/englishAnswerMatch";
+import { matchesTranslation } from "@/lib/englishAnswerMatch";
 import { computeStatsFromHistory } from "@/lib/englishStats";
 import {
   finalizeEnglishState,
@@ -60,7 +60,7 @@ interface EnglishState {
   setUserExample: (wordId: string, example: string) => void;
   rateFlashcard: (wordId: string, result: "know" | "unknown") => void;
   finishStudyCard: () => void;
-  recordMatchingPair: (wordId: string) => void;
+  recordMatchingPair: () => void;
   completeMatching: () => void;
   startQuiz: () => void;
   answerQuiz: (questionId: string, answer: string) => boolean;
@@ -265,20 +265,18 @@ export const useEnglishStore = create<EnglishState>()(
           };
         }),
 
-      recordMatchingPair: (wordId) =>
+      recordMatchingPair: () =>
         set((s) => {
           if (!s.activeSession) return s;
-          const word = s.vocabulary.find((w) => w.id === wordId);
-          const srs = { ...s.srs };
-          if (word) {
-            const existing = srs[wordId] ?? createInitialSRS(wordId, word.term);
-            srs[wordId] = advanceSRS(existing, true);
-          }
+          // Practice is not scored: only the final test moves spaced repetition,
+          // otherwise one session pushes a word straight to the 30-day interval.
           return {
-            srs,
             activeSession: {
               ...s.activeSession,
-              matchingCorrect: s.activeSession.matchingCorrect + 1,
+              matchingCorrect: Math.min(
+                s.activeSession.matchingCorrect + 1,
+                s.activeSession.selectedWordIds.length
+              ),
             },
           };
         }),
@@ -315,17 +313,6 @@ export const useEnglishStore = create<EnglishState>()(
             quizCorrect: activeSession.quizCorrect + (correct ? 1 : 0),
           },
         });
-        if (correct) {
-          const word = get().vocabulary.find((w) => w.id === q.wordId);
-          if (word) {
-            set((s) => {
-              const srs = { ...s.srs };
-              const existing = srs[q.wordId] ?? createInitialSRS(q.wordId, word.term);
-              srs[q.wordId] = advanceSRS(existing, true);
-              return { srs };
-            });
-          }
-        }
         return correct;
       },
 
@@ -354,7 +341,7 @@ export const useEnglishStore = create<EnglishState>()(
 
         for (const word of words) {
           const given = answers[word.id] ?? "";
-          const ok = matchesFinalReviewAnswer(given, word.term, word.translationRu);
+          const ok = matchesTranslation(given, word.translationRu);
           reviewAnswers[word.id] = ok;
           if (ok) correct += 1;
           else unknownTerms.push(word.term);
@@ -379,7 +366,13 @@ export const useEnglishStore = create<EnglishState>()(
         const record: EnglishDayRecord = {
           id: uid("day"),
           dateKey,
-          wordIds: words.map((w) => w.id),
+          // A second session on the same day adds to the day instead of erasing it.
+          wordIds: [
+            ...new Set([
+              ...(s.history.find((h) => h.dateKey === dateKey)?.wordIds ?? []),
+              ...words.map((w) => w.id),
+            ]),
+          ],
           finalScore: score,
           completedAt: new Date().toISOString(),
         };

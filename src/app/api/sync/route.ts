@@ -1,7 +1,8 @@
+import { gunzipSync } from "node:zlib";
 import { NextResponse } from "next/server";
 import { readSyncState, writeSyncState, isSyncPersistenceAvailable } from "@/lib/sync/serverStore";
 import { SYNC_STORAGE_KEYS, type SyncStorageKey } from "@/lib/sync/client";
-import { SYNC_KEY_HEADER } from "@/lib/sync/syncAuth";
+import { SYNC_BODY_HEADER, SYNC_KEY_HEADER } from "@/lib/sync/syncAuth";
 import {
   requiresSyncKey,
   verifySyncRequest,
@@ -122,7 +123,15 @@ export async function POST(req: Request) {
 
   let body: unknown;
   try {
-    body = await req.json();
+    if (req.headers.get(SYNC_BODY_HEADER) === "gzip") {
+      const raw = gunzipSync(Buffer.from(await req.arrayBuffer()), {
+        // JSON escaping makes the body larger than the blobs themselves.
+        maxOutputLength: MAX_TOTAL_BYTES * 2,
+      });
+      body = JSON.parse(raw.toString("utf8"));
+    } else {
+      body = await req.json();
+    }
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
@@ -153,11 +162,13 @@ export async function POST(req: Request) {
     );
   }
 
-  const saved = await writeSyncState(filtered);
+  const base = (body as { baseUpdatedAt?: unknown })?.baseUpdatedAt;
+  const saved = await writeSyncState(filtered, typeof base === "string" ? base : undefined);
   // Do not echo blob bodies — that doubles Fast Origin Transfer on every push.
   return NextResponse.json({
     updatedAt: saved.updatedAt,
     blobs: {},
+    basedOnLatest: saved.basedOnLatest,
     written: Object.keys(filtered),
     cloud: isCloudSyncConfigured(),
   });

@@ -4,6 +4,18 @@ import {
 } from "@/lib/sync/syncAuth";
 
 export const SYNC_ENABLED_STORAGE = "mdp-sync-enabled";
+/** updatedAt of the cloud version whose data this device already holds. */
+const SEEN_VERSION_STORAGE = "mdp-sync-seen-version";
+
+export function getSeenCloudVersion(): string | null {
+  if (typeof window === "undefined") return null;
+  // Before this key existed, the sync meta held the same timestamp.
+  return localStorage.getItem(SEEN_VERSION_STORAGE) ?? getLocalSyncMeta().updatedAt;
+}
+
+export function setSeenCloudVersion(updatedAt: string) {
+  localStorage.setItem(SEEN_VERSION_STORAGE, updatedAt);
+}
 
 export function getStoredSyncKey(): string | null {
   if (typeof window === "undefined") return null;
@@ -33,6 +45,7 @@ export function enableSync(key: string) {
 
 export function disableSync() {
   localStorage.removeItem(SYNC_ENABLED_STORAGE);
+  localStorage.removeItem(SEEN_VERSION_STORAGE);
   clearStoredSyncKey();
 }
 

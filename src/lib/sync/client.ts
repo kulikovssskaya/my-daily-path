@@ -31,7 +31,8 @@ import { mergeBlobsSafely } from "@/lib/sync/blobUtils";
 
 export function applyBlobsToLocal(
   blobs: Partial<Record<SyncStorageKey, string>>,
-  merge = true
+  merge = true,
+  incomingIsNewer?: (key: SyncStorageKey) => boolean
 ) {
   if (typeof window === "undefined") return;
   if (!merge) {
@@ -46,7 +47,7 @@ export function applyBlobsToLocal(
     const raw = localStorage.getItem(key);
     if (raw) existing[key] = raw;
   }
-  const merged = mergeBlobsSafely(existing, blobs);
+  const merged = mergeBlobsSafely(existing, blobs, incomingIsNewer);
   for (const key of SYNC_STORAGE_KEYS) {
     const raw = merged[key];
     if (raw) localStorage.setItem(key, raw);

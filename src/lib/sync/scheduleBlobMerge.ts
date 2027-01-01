@@ -29,6 +29,8 @@ export interface SchedulePersistState {
   habits: Habit[];
   /** habit id → ISO time when user deleted it (sync tombstone) */
   deletedHabitIds?: Record<string, string>;
+  /** event id → ISO time when user deleted it (sync tombstone) */
+  deletedEventIds?: Record<string, string>;
 }
 
 function parseSchedulePersistBlob(raw: string): {
@@ -50,6 +52,10 @@ function parseSchedulePersistBlob(raw: string): {
         deletedHabitIds:
           state.deletedHabitIds && typeof state.deletedHabitIds === "object"
             ? state.deletedHabitIds
+            : {},
+        deletedEventIds:
+          state.deletedEventIds && typeof state.deletedEventIds === "object"
+            ? state.deletedEventIds
             : {},
       },
     };
@@ -113,7 +119,7 @@ function pickBetterHabit(a: Habit, b: Habit): Habit {
   return a;
 }
 
-function mergeDeletedHabitIds(
+function mergeTombstones(
   a?: Record<string, string>,
   b?: Record<string, string>
 ): Record<string, string> {
@@ -133,6 +139,17 @@ function filterDeletedHabits(
     const deletedAt = deletedHabitIds[h.id];
     if (!deletedAt) return true;
     return habitTimestamp(h) > new Date(deletedAt).getTime();
+  });
+}
+
+function filterDeletedEvents(
+  events: ScheduleEvent[],
+  deletedEventIds: Record<string, string>
+): ScheduleEvent[] {
+  if (Object.keys(deletedEventIds).length === 0) return events;
+  return events.filter((ev) => {
+    const deletedAt = deletedEventIds[ev.id];
+    return !deletedAt || eventTimestamp(ev) > new Date(deletedAt).getTime();
   });
 }
 
@@ -167,15 +184,21 @@ export function mergeSchedulePersistStates(
   a: SchedulePersistState,
   b: SchedulePersistState
 ): SchedulePersistState {
-  const deletedHabitIds = mergeDeletedHabitIds(a.deletedHabitIds, b.deletedHabitIds);
+  const deletedHabitIds = mergeTombstones(a.deletedHabitIds, b.deletedHabitIds);
+  const deletedEventIds = mergeTombstones(a.deletedEventIds, b.deletedEventIds);
   const habits = filterDeletedHabits(
     mergeScheduleHabits(a.habits, b.habits),
     deletedHabitIds
   );
   return {
-    events: mergeScheduleEvents(a.events, b.events),
+    // Drop deleted copies first, so an old copy cannot win the merge.
+    events: mergeScheduleEvents(
+      filterDeletedEvents(a.events, deletedEventIds),
+      filterDeletedEvents(b.events, deletedEventIds)
+    ),
     habits,
     deletedHabitIds,
+    deletedEventIds,
   };
 }
 

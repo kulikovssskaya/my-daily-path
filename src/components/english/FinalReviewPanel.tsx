@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { useEnglishStore } from "@/stores/englishStore";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { matchesFinalReviewAnswer } from "@/lib/englishAnswerMatch";
+import { matchesTranslation } from "@/lib/englishAnswerMatch";
 import { cn } from "@/lib/utils";
 
 export function FinalReviewPanel() {
@@ -38,7 +38,7 @@ export function FinalReviewPanel() {
 
   const handleCheck = () => {
     if (!draft.trim() || checked) return;
-    const ok = matchesFinalReviewAnswer(draft, word.term, word.translationRu);
+    const ok = matchesTranslation(draft, word.translationRu);
     const nextAnswers = { ...answersRef.current, [word.id]: draft.trim() };
     answersRef.current = nextAnswers;
     setWasCorrect(ok);
@@ -60,12 +60,8 @@ export function FinalReviewPanel() {
     <Card>
       <CardHeader>
         <CardTitle className="text-base">
-          2C. Final Review ({index + 1} / {total})
+          Final test, {index + 1} of {total}
         </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Type the Russian translation or the English term (case and approximate
-          wording are OK).
-        </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-2xl font-bold">{word.term}</p>
@@ -82,7 +78,7 @@ export function FinalReviewPanel() {
             else handleCheck();
           }}
           readOnly={checked}
-          placeholder="Your answer..."
+          placeholder="Translation in Russian"
           className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring read-only:opacity-60"
         />
 

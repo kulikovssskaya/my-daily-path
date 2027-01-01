@@ -1,5 +1,5 @@
 import type { JobApplication, JobSource } from "@/types";
-import { daysSinceApplied } from "@/lib/jobAnalytics";
+import { dateKey, daysSinceApplied } from "@/lib/jobAnalytics";
 
 /**
  * Воронка поиска работы для страницы Applications.
@@ -20,7 +20,7 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
   hh: "hh.ru",
   telegram: "Telegram",
   linkedin: "LinkedIn",
-  boards: "Сайты и борды",
+  boards: "Job boards",
 };
 
 export function channelOf(source?: JobSource): Channel {
@@ -129,7 +129,7 @@ export function computeApplicationFunnel(
     }
   }
 
-  const todayWeek = weekStart(now.toISOString().slice(0, 10));
+  const todayWeek = weekStart(dateKey(now));
   const weeks: WeekCount[] = [];
   for (let i = weeksBack - 1; i >= 0; i--) {
     const d = new Date(`${todayWeek}T00:00:00Z`);
@@ -137,7 +137,7 @@ export function computeApplicationFunnel(
     const key = d.toISOString().slice(0, 10);
     weeks.push({
       key,
-      label: d.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" }),
+      label: d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
       sent: 0,
       invited: 0,
     });

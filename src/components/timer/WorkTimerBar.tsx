@@ -60,7 +60,7 @@ export function WorkTimerBar({ className }: { className?: string }) {
   const runningPanel = (
     <div className="flex flex-1 flex-col gap-4 p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="text-sm font-medium">
           Running
         </span>
         <Button
@@ -75,7 +75,7 @@ export function WorkTimerBar({ className }: { className?: string }) {
       </div>
       <div className="space-y-1 text-center">
         <p className="line-clamp-2 text-sm font-medium">{active?.title}</p>
-        <p className="font-mono text-3xl tabular-nums tracking-tight">
+        <p className="text-4xl font-semibold tabular-nums tracking-tight">
           {formatTimerElapsed(elapsedMs)}
         </p>
       </div>
@@ -89,8 +89,8 @@ export function WorkTimerBar({ className }: { className?: string }) {
   const setupPanel = (
     <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 scrollbar-thin">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Work timer
+        <span className="text-sm font-medium">
+          Timer
         </span>
         <Button
           variant="ghost"
@@ -161,7 +161,14 @@ export function WorkTimerBar({ className }: { className?: string }) {
           <Play className="size-3.5" />
           Start
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => discard()}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            discard();
+            setOpen(false);
+          }}
+        >
           Cancel
         </Button>
       </div>
@@ -176,13 +183,13 @@ export function WorkTimerBar({ className }: { className?: string }) {
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="flex h-full w-full flex-col items-center justify-center gap-2 py-4 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+      className="flex h-full w-full flex-col items-center justify-center gap-2 py-4 text-muted-foreground transition-colors hover:text-foreground"
       aria-label="Open timer"
       title="Timer"
     >
       <Timer className={cn("size-5", active && "animate-pulse text-primary")} />
       {active ? (
-        <span className="origin-center rotate-180 font-mono text-[10px] tabular-nums [writing-mode:vertical-rl]">
+        <span className="origin-center rotate-180 text-[10px] tabular-nums [writing-mode:vertical-rl]">
           {formatTimerElapsed(elapsedMs)}
         </span>
       ) : null}
@@ -194,9 +201,8 @@ export function WorkTimerBar({ className }: { className?: string }) {
       {/* Desktop: right rail inside layout */}
       <aside
         className={cn(
-          "hidden shrink-0 flex-col border-l bg-card/95 backdrop-blur transition-[width] duration-200 md:flex",
+          "hidden shrink-0 flex-col transition-[width] duration-200 md:flex",
           open ? "w-72" : "w-11",
-          active && open && "border-primary/20 bg-primary/5",
           className
         )}
       >
@@ -217,7 +223,7 @@ export function WorkTimerBar({ className }: { className?: string }) {
           >
             <Timer className={cn("size-5", active && "animate-pulse text-primary")} />
             {active ? (
-              <span className="font-mono text-[10px] tabular-nums">
+              <span className="text-[10px] tabular-nums">
                 {formatTimerElapsed(elapsedMs)}
               </span>
             ) : null}
@@ -231,7 +237,7 @@ export function WorkTimerBar({ className }: { className?: string }) {
             />
             <aside
               className={cn(
-                "fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col border-l bg-card shadow-xl",
+                "fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col bg-canvas shadow-xl",
                 active && "border-primary/20 bg-primary/5"
               )}
             >

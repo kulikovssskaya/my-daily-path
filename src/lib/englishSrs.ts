@@ -87,6 +87,5 @@ export function scoreRecommendations(score: number, unknownTerms: string[]): str
   if (unknownTerms.length > 0) {
     tips.push(`Focus on: ${unknownTerms.slice(0, 5).join(", ")}.`);
   }
-  tips.push("Words due for spaced repetition will appear in your review queue.");
   return tips;
 }

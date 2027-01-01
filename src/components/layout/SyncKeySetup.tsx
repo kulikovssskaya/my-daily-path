@@ -35,18 +35,15 @@ export function SyncKeySetup({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-sm border bg-background">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Cloud className="size-5 text-primary" />
-            Enable phone &amp; PC sync
+            Turn on sync
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
-          <p>
-            Enter your personal sync code once — it stays on this device. The same code
-            unlocks cloud sync and AI features (English vocab, planner, etc.).
-          </p>
+          <p>The code also unlocks AI features and your applications.</p>
           <input
             type="password"
             value={key}
@@ -54,7 +51,7 @@ export function SyncKeySetup({
             onKeyDown={(e) => {
               if (e.key === "Enter") void save();
             }}
-            placeholder="Your sync code"
+            placeholder="Sync code"
             className="w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             autoComplete="current-password"
           />
@@ -71,7 +68,7 @@ export function SyncKeySetup({
               disabled={saving}
               onClick={() => void save()}
             >
-              {saving ? <Loader2 className="size-4 animate-spin" /> : "Save & enable"}
+              {saving ? <Loader2 className="size-4 animate-spin" /> : "Turn on sync"}
             </Button>
           </div>
         </CardContent>

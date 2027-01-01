@@ -25,6 +25,8 @@ export function JobAddForm() {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const [saved, setSaved] = React.useState<string | null>(null);
+
   const reset = () => {
     setUrl("");
     setCompany("");
@@ -38,7 +40,7 @@ export function JobAddForm() {
   const saveParsed = (parsed: ParsedJobPosting) => {
     const { updated } = addFromParsed(parsed, "applied");
     reset();
-    if (updated) setError("Already in tracker — updated existing entry.");
+    setSaved(updated ? "Already in the list, details updated." : "Application added.");
   };
 
   const addFromUrl = async () => {
@@ -47,6 +49,7 @@ export function JobAddForm() {
 
     setLoading(true);
     setError(null);
+    setSaved(null);
     try {
       const res = await fetch("/api/jobs/parse", {
         method: "POST",
@@ -104,10 +107,6 @@ export function JobAddForm() {
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">
-        Applied yourself (hh / LinkedIn / Telegram)? Paste the link and click Add.
-        For LinkedIn posts we read the title and company from the post text.
-      </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="url"
@@ -116,8 +115,9 @@ export function JobAddForm() {
           onKeyDown={(e) => {
             if (e.key === "Enter") void addFromUrl();
           }}
-          placeholder="https://hh.ru/… · linkedin.com/posts/… · career.habr.com/…"
-          className="flex-1 rounded-md border bg-background px-3 py-2.5 text-sm"
+          placeholder="Link to a vacancy you applied to"
+          aria-label="Link to a vacancy you applied to"
+          className="flex-1 rounded-xl border bg-background px-3 py-2.5 text-sm"
         />
         <Button
           type="button"
@@ -130,14 +130,15 @@ export function JobAddForm() {
         </Button>
       </div>
 
+      {saved ? <p className="text-sm text-positive">{saved}</p> : null}
       {error ? <p className="text-xs text-amber-700 dark:text-amber-400">{error}</p> : null}
 
       {showFields ? (
-        <div className="grid gap-2 rounded-md border bg-muted/20 p-3 sm:grid-cols-2">
+        <div className="grid gap-2 rounded-xl bg-card p-3 sm:grid-cols-2">
           <input
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            placeholder="Job title (from post text)"
+            placeholder="Job title"
             className="rounded-md border bg-background px-3 py-2 text-sm sm:col-span-2"
           />
           <input

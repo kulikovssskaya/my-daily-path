@@ -12,7 +12,7 @@ import { useEnglishStore } from "@/stores/englishStore";
 
 const SYNC_TIMEOUT_MS = 12000;
 /** Batch rapid edits into one upload to cut Fast Origin Transfer. */
-const PUSH_DEBOUNCE_MS = 8000;
+const PUSH_DEBOUNCE_MS = 30_000;
 
 export function SyncGate({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = React.useState(false);

@@ -11,37 +11,21 @@ import {
   isSyncEnabled,
 } from "@/lib/sync/syncAuthClient";
 import {
-  fetchCloudSyncStatus,
   pullFromCloud,
   pushToServerDetailed,
   runCloudSync,
   verifySyncKey,
 } from "@/lib/sync/syncRunner";
-import { getLocalSyncDiagnostics } from "@/lib/sync/syncStoreFlush";
 import { cn } from "@/lib/utils";
 
-function needsUp(
-  local: ReturnType<typeof getLocalSyncDiagnostics>,
-  cloud: Awaited<ReturnType<typeof fetchCloudSyncStatus>> | null
-): boolean {
-  if (!cloud?.latestEventDay || !local.latestEventDay) return false;
-  return local.latestEventDay > cloud.latestEventDay;
-}
-
 export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
-  const [cloud, setCloud] = React.useState(false);
   const [enabled, setEnabled] = React.useState(false);
   const [showSetup, setShowSetup] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [toast, setToast] = React.useState<string | null>(null);
-  const [showUpHint, setShowUpHint] = React.useState(false);
 
   React.useEffect(() => {
     setEnabled(isSyncEnabled());
-    void fetch("/api/sync/config", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d: { cloud?: boolean }) => setCloud(Boolean(d.cloud)))
-      .catch(() => setCloud(false));
   }, []);
 
   React.useEffect(() => {
@@ -50,22 +34,11 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
     return () => window.removeEventListener("mdp-open-sync-setup", open);
   }, []);
 
-  React.useEffect(() => {
-    if (!enabled || !isSyncEnabled()) return;
-    const key = getStoredSyncKey();
-    if (!key) return;
-    void (async () => {
-      const local = getLocalSyncDiagnostics();
-      const remote = await fetchCloudSyncStatus(key);
-      setShowUpHint(needsUp(local, remote));
-    })();
-  }, [enabled, toast]);
-
   const syncKey = () => getStoredSyncKey();
 
   const onKeySaved = React.useCallback(async (code: string) => {
     if (!(await verifySyncKey(code))) {
-      setToast("Неверный код");
+      setToast("Wrong code");
       return;
     }
     enableSync(code);
@@ -76,7 +49,7 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
     const result = await pullFromCloud(code);
     setBusy(false);
     if (result.pulled) window.location.reload();
-    else setToast(result.empty ? "Сначала Up на ПК" : null);
+    else setToast(result.empty ? "Cloud is empty — upload from your PC first" : null);
   }, []);
 
   const runPull = React.useCallback(async () => {
@@ -85,9 +58,10 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
     setBusy(true);
     const r = await pullFromCloud(key);
     setBusy(false);
-    if (r.authFailed) setToast("Неверный код");
+    if (r.authFailed) setToast("Wrong code");
     else if (r.pulled) window.location.reload();
-    else setToast(r.empty ? "Сначала Up на ПК" : "OK");
+    else if (!r.ok) setToast("No connection to the cloud");
+    else setToast(r.empty ? "Cloud is empty — upload from your PC first" : "Up to date");
   }, []);
 
   const runPush = React.useCallback(async () => {
@@ -97,10 +71,9 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
     const result = await pushToServerDetailed(key);
     setBusy(false);
     if (result.ok) {
-      setToast("OK");
-      setShowUpHint(false);
+      setToast("Uploaded");
     } else {
-      setToast(result.ok ? "Ошибка" : result.reason.slice(0, 40));
+      setToast(result.reason);
     }
   }, []);
 
@@ -110,9 +83,9 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
     setBusy(true);
     const r = await runCloudSync(key);
     setBusy(false);
-    if (r.authFailed) setToast("Неверный код");
+    if (r.authFailed) setToast("Wrong code");
     else if (r.pulled) window.location.reload();
-    else setToast("OK");
+    else setToast("Up to date");
   }, []);
 
   if (collapsed) {
@@ -139,14 +112,14 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
       {showSetup && (
         <SyncKeySetup onSaved={(k) => void onKeySaved(k)} onCancel={() => setShowSetup(false)} />
       )}
-      <div className="border-t px-3 py-2">
+      <div className="px-3 py-2">
         <div className="mb-1.5 flex items-center justify-between">
           <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <Cloud className={cn("size-3", enabled && "text-green-600")} />
             Sync
             {enabled && (
               <span className="text-[10px] opacity-70">
-                · {cloud ? "облако" : "локально"}
+                on
               </span>
             )}
           </div>
@@ -160,7 +133,7 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
                 setToast(null);
               }}
             >
-              выкл
+              Turn off
             </button>
           )}
         </div>
@@ -172,7 +145,7 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
             className="h-7 w-full text-xs"
             onClick={() => setShowSetup(true)}
           >
-            Включить
+            Turn on sync
           </Button>
         ) : (
           <div className="flex gap-1">
@@ -182,7 +155,7 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
               size="sm"
               className="h-7 flex-1 px-2 text-xs"
               disabled={busy}
-              title="Скачать"
+              title="Download from cloud" aria-label="Download from cloud"
               onClick={() => void runPull()}
             >
               <Download className="size-3" />
@@ -193,7 +166,7 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
               size="sm"
               className="h-7 flex-1 px-2 text-xs"
               disabled={busy}
-              title="Загрузить"
+              title="Upload to cloud" aria-label="Upload to cloud"
               onClick={() => void runPush()}
             >
               <Upload className="size-3" />
@@ -201,11 +174,8 @@ export function CloudSyncWidget({ collapsed }: { collapsed?: boolean }) {
           </div>
         )}
 
-        {enabled && showUpHint && !toast && (
-          <p className="mt-1 text-[10px] text-amber-600">↑ Up</p>
-        )}
         {toast && (
-          <p className="mt-1 truncate text-[10px] text-muted-foreground">{toast}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{toast}</p>
         )}
       </div>
     </>

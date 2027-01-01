@@ -39,7 +39,11 @@ export function isMeaningfulBlob(key: SyncStorageKey, raw: string): boolean {
         state.activeSession != null
       );
     case "mdp-schedule":
-      return arrayLen(state.events) > 0 || arrayLen(state.habits) > 0;
+      return (
+        arrayLen(state.events) > 0 ||
+        arrayLen(state.habits) > 0 ||
+        Object.keys((state.deletedEventIds as object | undefined) ?? {}).length > 0
+      );
     case "mdp-progress":
       return arrayLen(state.logs) > 0 || arrayLen(state.tracks) > 0;
     case "mdp-cooking":
@@ -121,16 +125,29 @@ function mergeStorageBlob(
   return prev;
 }
 
-/** Prefer richer content; English and schedule use field-level merge. */
+/** Stores with a field-level merge; the rest are replaced as a whole. */
+export function hasFieldMerge(key: SyncStorageKey): boolean {
+  return key === "mdp-english" || key === "mdp-schedule";
+}
+
+/**
+ * English and schedule use field-level merge. For the other stores `incomingIsNewer`
+ * says that the incoming copy was made from the existing one, so deletions and edits
+ * in it are kept. Otherwise the longer copy wins, to protect against empty devices.
+ */
 export function mergeBlobsSafely(
   existing: Partial<Record<SyncStorageKey, string>>,
-  incoming: Partial<Record<SyncStorageKey, string>>
+  incoming: Partial<Record<SyncStorageKey, string>>,
+  incomingIsNewer: (key: SyncStorageKey) => boolean = () => false
 ): Partial<Record<SyncStorageKey, string>> {
   const merged: Partial<Record<SyncStorageKey, string>> = { ...existing };
   for (const key of SYNC_STORAGE_KEYS) {
     const inc = incoming[key];
     if (!inc) continue;
-    merged[key] = mergeStorageBlob(key, merged[key], inc);
+    merged[key] =
+      !hasFieldMerge(key) && incomingIsNewer(key)
+        ? inc
+        : mergeStorageBlob(key, merged[key], inc);
   }
   for (const key of SYNC_STORAGE_KEYS) {
     if (key === "mdp-english" && merged[key]) {

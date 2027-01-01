@@ -3,45 +3,21 @@ import { cn } from "@/lib/utils";
 
 interface PageShellProps {
   title: string;
-  description?: string;
-  icon?: React.ReactNode;
+  /** Page-level controls, shown to the right of the title. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }
 
-/** Consistent header + scrollable content region for each tab. */
-export function PageShell({
-  title,
-  description,
-  icon,
-  children,
-  className,
-}: PageShellProps) {
+/** Page title + scrollable content region for each tab. */
+export function PageShell({ title, actions, children, className }: PageShellProps) {
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex items-center gap-3">
-          {icon && (
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              {icon}
-            </span>
-          )}
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
-              {title}
-            </h1>
-            {description && (
-              <p className="text-sm text-muted-foreground">{description}</p>
-            )}
-          </div>
+    <div className={cn("h-full overflow-y-auto scrollbar-thin px-4 pb-10 pt-4 sm:px-8 sm:pt-7", className)}>
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-6 flex min-h-8 items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {actions}
         </div>
-      </div>
-      <div
-        className={cn(
-          "flex-1 overflow-y-auto scrollbar-thin px-4 py-5 pb-8 sm:px-6",
-          className
-        )}
-      >
         {children}
       </div>
     </div>

@@ -21,7 +21,7 @@ describe("markdownHeadingSlug", () => {
 
   it("matches ds-cheatsheet TOC anchors", () => {
     const md = fs.readFileSync(
-      path.join(process.cwd(), "knowledge-base/interview/ds-cheatsheet.md"),
+      path.join(process.cwd(), "knowledge-base/ml-analytics/interview/ds-cheatsheet.md"),
       "utf8"
     );
 

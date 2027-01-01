@@ -1,17 +1,29 @@
-import { applyBlobsToLocal, type SyncPayload } from "@/lib/sync/client";
+import {
+  applyBlobsToLocal,
+  collectLocalBlobs,
+  SYNC_STORAGE_KEYS,
+  type SyncPayload,
+} from "@/lib/sync/client";
 import {
   collectLocalBlobsForPush,
+  hasFieldMerge,
   hasMeaningfulServerBlobs,
 } from "@/lib/sync/blobUtils";
-import { SYNC_KEY_HEADER } from "@/lib/sync/syncAuth";
-import { getLocalSyncMeta, setLocalSyncMeta } from "@/lib/sync/syncAuthClient";
+import { SYNC_BODY_HEADER, SYNC_KEY_HEADER } from "@/lib/sync/syncAuth";
+import {
+  getSeenCloudVersion,
+  setLocalSyncMeta,
+  setSeenCloudVersion,
+} from "@/lib/sync/syncAuthClient";
 import {
   flushPersistedStoresToLocalStorage,
   rehydrateAllStoresAsync,
 } from "@/lib/sync/syncStoreFlush";
 import {
   collectChangedBlobsForPush,
+  fingerprintBlob,
   markBlobsPushed,
+  readPushedHashes,
 } from "@/lib/sync/syncTransfer";
 import {
   emptySyncSummary,
@@ -22,6 +34,9 @@ export type SyncResponse = SyncPayload & {
   needsKey?: boolean;
   optInRequired?: boolean;
   cloud?: boolean;
+  /** Cloud has nothing newer than this device already holds. */
+  notModified?: boolean;
+  basedOnLatest?: boolean;
 } & Partial<SyncCloudSummary>;
 
 function syncHeaders(syncKey: string, extra?: HeadersInit): HeadersInit {
@@ -35,7 +50,7 @@ export async function fetchServerMeta(
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const localUpdatedAt = getLocalSyncMeta().updatedAt;
+    const localUpdatedAt = getSeenCloudVersion();
     const res = await fetch("/api/sync?meta=1", {
       cache: "no-store",
       signal: controller.signal,
@@ -70,7 +85,7 @@ export async function fetchServerState(
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const localUpdatedAt = getLocalSyncMeta().updatedAt;
+    const localUpdatedAt = getSeenCloudVersion();
     const res = await fetch("/api/sync", {
       cache: "no-store",
       signal: controller.signal,
@@ -85,6 +100,7 @@ export async function fetchServerState(
       return {
         updatedAt: localUpdatedAt ?? "",
         blobs: {},
+        notModified: true,
       };
     }
 
@@ -97,6 +113,38 @@ export async function fetchServerState(
   }
 }
 
+/** Same limit as in /api/sync. One oversized store must not block the others. */
+const MAX_BLOB_BYTES = 512 * 1024;
+
+function dropOversized(blobs: ReturnType<typeof collectLocalBlobsForPush>) {
+  return Object.fromEntries(
+    Object.entries(blobs).filter(([, raw]) => new Blob([raw]).size <= MAX_BLOB_BYTES)
+  ) as typeof blobs;
+}
+
+/** JSON shrinks several times under gzip, which saves Fast Origin Transfer. */
+async function postBlobs(
+  syncKey: string,
+  blobs: ReturnType<typeof collectLocalBlobsForPush>,
+  signal: AbortSignal
+): Promise<Response> {
+  const json = JSON.stringify({ blobs, baseUpdatedAt: getSeenCloudVersion() ?? undefined });
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  let body: BodyInit = json;
+  if (typeof CompressionStream !== "undefined") {
+    const stream = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
+    body = await new Response(stream).arrayBuffer();
+    headers["Content-Type"] = "application/octet-stream";
+    headers[SYNC_BODY_HEADER] = "gzip";
+  }
+  return fetch("/api/sync", {
+    method: "POST",
+    headers: { ...headers, ...syncHeaders(syncKey) },
+    body,
+    signal,
+  });
+}
+
 type PushOptions = {
   /** Default true for auto-sync: only blobs that changed since last push. */
   onlyChanged?: boolean;
@@ -105,9 +153,10 @@ type PushOptions = {
 
 async function pushBlobs(
   syncKey: string,
-  blobs: ReturnType<typeof collectLocalBlobsForPush>,
+  allBlobs: ReturnType<typeof collectLocalBlobsForPush>,
   timeoutMs: number
 ): Promise<SyncPayload | null> {
+  const blobs = dropOversized(allBlobs);
   if (Object.keys(blobs).length === 0) return null;
   try {
     await rehydrateAllStoresAsync();
@@ -117,19 +166,12 @@ async function pushBlobs(
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch("/api/sync", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...syncHeaders(syncKey),
-      },
-      body: JSON.stringify({ blobs }),
-      signal: controller.signal,
-    });
+    const res = await postBlobs(syncKey, blobs, controller.signal);
     clearTimeout(timer);
     if (!res.ok) return null;
-    const saved = (await res.json()) as SyncPayload;
+    const saved = (await res.json()) as SyncResponse;
     markBlobsPushed(blobs);
+    await settleAfterPush(syncKey, saved);
     return saved;
   } catch {
     return null;
@@ -162,10 +204,10 @@ export async function pushToServerDetailed(
   flushPersistedStoresToLocalStorage();
 
   // Manual Up always sends the full meaningful snapshot.
-  const blobs = collectLocalBlobsForPush();
+  const blobs = dropOversized(collectLocalBlobsForPush());
 
   if (Object.keys(blobs).length === 0) {
-    return { ok: false, reason: "Нет данных для отправки" };
+    return { ok: false, reason: "Nothing to upload" };
   }
 
   try {
@@ -177,75 +219,87 @@ export async function pushToServerDetailed(
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch("/api/sync", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...syncHeaders(syncKey),
-      },
-      body: JSON.stringify({ blobs }),
-      signal: controller.signal,
-    });
+    const res = await postBlobs(syncKey, blobs, controller.signal);
     clearTimeout(timer);
 
-    let body: SyncPayload & { error?: string } = { updatedAt: "", blobs: {} };
+    let body: SyncResponse & { error?: string } = { updatedAt: "", blobs: {} };
     try {
       body = (await res.json()) as typeof body;
     } catch {
       /* ignore */
     }
 
-    if (res.status === 401) return { ok: false, reason: "Неверный sync-код" };
+    if (res.status === 401) return { ok: false, reason: "Wrong sync code" };
     if (res.status === 503) {
       return {
         ok: false,
         reason:
-          "Облако не настроено на этом сервере — открой Vercel URL на ПК или npm run sync:env",
+          "Cloud storage is not set up on this server",
       };
     }
     if (!res.ok) {
-      return { ok: false, reason: body.error ?? `Ошибка сервера (${res.status})` };
+      return { ok: false, reason: body.error ?? `Server error (${res.status})` };
     }
     markBlobsPushed(blobs);
+    await settleAfterPush(syncKey, body);
     return { ok: true, payload: body };
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       return {
         ok: false,
-        reason: "Сервер не ответил вовремя — нажми Up ещё раз",
+        reason: "The server took too long. Upload again.",
       };
     }
-    return { ok: false, reason: "Сеть или таймаут — проверь интернет и попробуй снова" };
+    return { ok: false, reason: "No connection. Check the internet and upload again." };
   }
+}
+
+/**
+ * After an upload: if another device had written in between, the cloud now holds a
+ * merge this device has not seen, so download it. Otherwise this version is ours.
+ */
+async function settleAfterPush(syncKey: string, saved: SyncResponse): Promise<void> {
+  if (!saved.updatedAt) return;
+  if (saved.basedOnLatest) {
+    setSeenCloudVersion(saved.updatedAt);
+    return;
+  }
+  const server = await fetchServerState(syncKey);
+  if (server) await mergeServerBlobs(server);
 }
 
 async function mergeServerBlobs(server: SyncResponse): Promise<boolean> {
   if (!server.blobs || !hasMeaningfulServerBlobs(server.blobs)) return false;
-  applyBlobsToLocal(server.blobs, true);
+
+  // Edits still waiting in a store must be in localStorage before we compare.
+  flushPersistedStoresToLocalStorage();
+  const local = collectLocalBlobs();
+  const pushed = readPushedHashes();
+  // No local edits since the last sync → the cloud copy is simply newer.
+  const clean = new Set(
+    SYNC_STORAGE_KEYS.filter((key) => {
+      const raw = local[key];
+      return !hasFieldMerge(key) && raw != null && pushed[key] === fingerprintBlob(raw);
+    })
+  );
+
+  applyBlobsToLocal(server.blobs, true, (key) => clean.has(key));
   await rehydrateAllStoresAsync();
   flushPersistedStoresToLocalStorage();
+
   // Local now matches cloud — avoid re-uploading the same bytes.
   markBlobsPushed(server.blobs);
+  const after = collectLocalBlobs();
+  for (const key of clean) {
+    // Rehydration may re-serialize the store, so remember the text as it is now.
+    if (server.blobs[key] && after[key]) markBlobsPushed({ [key]: after[key] });
+  }
+  if (server.updatedAt) setSeenCloudVersion(server.updatedAt);
   return true;
 }
 
-type SyncTimeWinner = "cloud" | "local" | "equal";
-
-function compareSyncTimes(
-  cloudUpdatedAt: string | null | undefined,
-  localUpdatedAt: string | null
-): SyncTimeWinner {
-  if (!cloudUpdatedAt) return "local";
-  if (!localUpdatedAt) return "cloud";
-  const cloudMs = Date.parse(cloudUpdatedAt);
-  const localMs = Date.parse(localUpdatedAt);
-  if (Number.isNaN(cloudMs) || Number.isNaN(localMs)) return "equal";
-  if (cloudMs > localMs) return "cloud";
-  if (localMs > cloudMs) return "local";
-  return "equal";
-}
-
-const VISIBLE_SYNC_MIN_MS = 60_000;
+/** Returning to the tab checks the cloud at most this often. Opening the app always checks. */
+const VISIBLE_SYNC_MIN_MS = 5 * 60_000;
 let lastVisibleSyncAt = 0;
 
 /** Boot / tab focus: pull when cloud is newer; avoid pushing stale phone state back. */
@@ -257,15 +311,11 @@ export async function syncOnAppLoad(syncKey: string): Promise<{
 }> {
   const meta = await fetchServerMeta(syncKey);
   if (meta?.needsKey) return { ok: false, authFailed: true };
-
-  const winner = compareSyncTimes(meta?.updatedAt, getLocalSyncMeta().updatedAt);
   lastVisibleSyncAt = Date.now();
 
-  if (winner === "equal") {
-    return { ok: true, pulled: false, pushed: false };
-  }
-
-  if (winner === "cloud") {
+  // Another device changed the cloud: take that in first. Local edits stay and are
+  // uploaded by the store subscription in SyncGate.
+  if (meta?.updatedAt && meta.updatedAt !== getSeenCloudVersion()) {
     const server = await fetchServerState(syncKey);
     if (server?.needsKey) return { ok: false, authFailed: true };
     if (server && hasMeaningfulServerBlobs(server.blobs)) {
@@ -273,18 +323,12 @@ export async function syncOnAppLoad(syncKey: string): Promise<{
       if (server.updatedAt) setLocalSyncMeta(server.updatedAt);
       return { ok: true, pulled, pushed: false };
     }
-    return { ok: true, pulled: false, pushed: false };
   }
 
-  // Local is newer — upload only changed blobs.
+  // Upload edits that did not make it out last time (no request if there are none).
   const saved = await pushToServer(syncKey, { onlyChanged: true });
-  if (saved?.updatedAt) {
-    setLocalSyncMeta(saved.updatedAt);
-    return { ok: true, pulled: false, pushed: true };
-  }
-  // Timestamps said local was ahead, but content already matches last push.
-  if (meta?.updatedAt) setLocalSyncMeta(meta.updatedAt);
-  return { ok: true, pulled: false, pushed: false };
+  if (saved?.updatedAt) setLocalSyncMeta(saved.updatedAt);
+  return { ok: true, pulled: false, pushed: Boolean(saved?.updatedAt) };
 }
 
 export async function syncOnVisible(syncKey: string): Promise<{
@@ -331,7 +375,9 @@ export async function pullFromCloud(syncKey: string): Promise<{
 }> {
   const server = await fetchServerState(syncKey);
   if (server?.needsKey) return { ok: false, authFailed: true };
-  if (!server?.blobs || !hasMeaningfulServerBlobs(server.blobs)) {
+  if (!server) return { ok: false };
+  if (server.notModified) return { ok: true, pulled: false };
+  if (!server.blobs || !hasMeaningfulServerBlobs(server.blobs)) {
     return { ok: true, empty: true };
   }
   await mergeServerBlobs(server);
@@ -350,25 +396,4 @@ export async function verifySyncKey(syncKey: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-export async function fetchCloudSyncStatus(syncKey: string): Promise<{
-  cloudUpdatedAt: string | null;
-  scheduleEvents: number;
-  importedEvents: number;
-  latestEventDay: string | null;
-  englishDays: number;
-  englishAvg: number | null;
-} | null> {
-  const server = await fetchServerMeta(syncKey);
-  if (!server) return null;
-
-  return {
-    cloudUpdatedAt: server.updatedAt,
-    scheduleEvents: server.scheduleEvents ?? 0,
-    importedEvents: server.importedEvents ?? 0,
-    latestEventDay: server.latestEventDay ?? null,
-    englishDays: server.englishDays ?? 0,
-    englishAvg: server.englishAvg ?? null,
-  };
 }

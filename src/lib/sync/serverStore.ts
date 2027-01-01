@@ -34,18 +34,33 @@ async function readFromRedis(): Promise<SyncPayload | null> {
   }
 }
 
-async function writeToRedis(
-  blobs: Partial<Record<SyncStorageKey, string>>
-): Promise<SyncPayload> {
-  const existing = (await readFromRedis())?.blobs ?? {};
-  const payload: SyncPayload = {
+export type WriteResult = SyncPayload & {
+  /** True when the client had already seen the version it wrote over. */
+  basedOnLatest: boolean;
+};
+
+function buildPayload(
+  current: SyncPayload | null,
+  blobs: Partial<Record<SyncStorageKey, string>>,
+  baseUpdatedAt?: string
+): WriteResult {
+  const basedOnLatest = !current || current.updatedAt === baseUpdatedAt;
+  return {
     updatedAt: new Date().toISOString(),
-    blobs: mergeBlobsSafely(existing, blobs),
+    blobs: mergeBlobsSafely(current?.blobs ?? {}, blobs, () => basedOnLatest),
+    basedOnLatest,
   };
+}
+
+async function writeToRedis(
+  blobs: Partial<Record<SyncStorageKey, string>>,
+  baseUpdatedAt?: string
+): Promise<WriteResult> {
+  const payload = buildPayload(await readFromRedis(), blobs, baseUpdatedAt);
   if (!isCloudSyncConfigured()) return payload;
   const redis = await getRedis();
   if (!redis) return payload;
-  await redis.set(KV_KEY, payload);
+  await redis.set(KV_KEY, { updatedAt: payload.updatedAt, blobs: payload.blobs });
   return payload;
 }
 
@@ -61,13 +76,10 @@ async function readFromFile(): Promise<SyncPayload | null> {
 }
 
 async function writeToFile(
-  blobs: Partial<Record<SyncStorageKey, string>>
-): Promise<SyncPayload> {
-  const existing = (await readFromFile())?.blobs ?? {};
-  const payload: SyncPayload = {
-    updatedAt: new Date().toISOString(),
-    blobs: mergeBlobsSafely(existing, blobs),
-  };
+  blobs: Partial<Record<SyncStorageKey, string>>,
+  baseUpdatedAt?: string
+): Promise<WriteResult> {
+  const payload = buildPayload(await readFromFile(), blobs, baseUpdatedAt);
   await mkdir(DATA_DIR, { recursive: true });
   await writeFile(SYNC_FILE, JSON.stringify(payload, null, 2), "utf-8");
   return payload;
@@ -80,11 +92,12 @@ export async function readSyncState(): Promise<SyncPayload | null> {
 }
 
 export async function writeSyncState(
-  blobs: Partial<Record<SyncStorageKey, string>>
-): Promise<SyncPayload> {
-  if (isCloudSyncConfigured()) return writeToRedis(blobs);
+  blobs: Partial<Record<SyncStorageKey, string>>,
+  baseUpdatedAt?: string
+): Promise<WriteResult> {
+  if (isCloudSyncConfigured()) return writeToRedis(blobs, baseUpdatedAt);
   if (process.env.VERCEL) {
-    return { updatedAt: new Date().toISOString(), blobs };
+    return { updatedAt: new Date().toISOString(), blobs, basedOnLatest: false };
   }
-  return writeToFile(blobs);
+  return writeToFile(blobs, baseUpdatedAt);
 }

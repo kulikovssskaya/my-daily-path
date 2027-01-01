@@ -225,3 +225,24 @@ describe("mergeSchedulePersistStates", () => {
     expect(merged.deletedHabitIds?.habit_a).toBe("2026-07-20T12:00:00.000Z");
   });
 });
+
+describe("deleted events", () => {
+  const ev = manualEvent("ev_1", "English", "2026-07-07T10:00:00");
+
+  it("do not come back from another device", () => {
+    const merged = mergeSchedulePersistStates(
+      { events: [], habits: [], deletedEventIds: { ev_1: "2026-07-08T00:00:00.000Z" } },
+      { events: [ev], habits: [] }
+    );
+    expect(merged.events).toHaveLength(0);
+    expect(merged.deletedEventIds?.ev_1).toBeTruthy();
+  });
+
+  it("stay if they were edited after the deletion", () => {
+    const merged = mergeSchedulePersistStates(
+      { events: [], habits: [], deletedEventIds: { ev_1: "2026-07-08T00:00:00.000Z" } },
+      { events: [{ ...ev, lastModifiedAt: "2026-07-09T00:00:00.000Z" }], habits: [] }
+    );
+    expect(merged.events).toHaveLength(1);
+  });
+});

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import dynamic from "next/dynamic";
-import { Trophy } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
+import { BackupMenu } from "@/components/progress/BackupMenu";
 
 const ProgressWorkspace = dynamic(
   () =>
@@ -15,11 +15,7 @@ export const metadata: Metadata = { title: "Progress" };
 
 export default function ProgressPage() {
   return (
-    <PageShell
-      title="Progress"
-      description="Learning, applications and your long-term goal"
-      icon={<Trophy className="size-5" />}
-    >
+    <PageShell title="Progress" actions={<BackupMenu />}>
       <ProgressWorkspace />
     </PageShell>
   );

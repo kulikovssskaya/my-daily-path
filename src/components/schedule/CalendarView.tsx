@@ -10,10 +10,10 @@ import { useScheduleStore } from "@/stores/scheduleStore";
 import { CATEGORY_META, CATEGORY_OPTIONS } from "@/lib/categories";
 import { habitRecurringEvents } from "@/lib/habits";
 import { eventEchoesHabitOnDay } from "@/lib/habitDedupe";
-import { toNaiveISO } from "@/lib/utils";
+import { cn, toNaiveISO } from "@/lib/utils";
 import type { EventCategory, EventStatus, ScheduleEvent } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Trash2, X, Lock, LockOpen } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, LockOpen, Repeat, Trash2, X } from "lucide-react";
 import { HabitEditor } from "@/components/schedule/HabitEditor";
 import { LearningHabitsPanelBody } from "@/components/schedule/LearningHabitsPanel";
 import { TimeField } from "@/components/schedule/ScheduleFields";
@@ -24,11 +24,40 @@ const STATUS_LABEL: Record<EventStatus, string> = {
   skipped: "Skipped",
 };
 
+/** Recurring events carry the id "habit_<habit id>"; the habit id itself contains "_". */
 function parseHabitId(fcEventId: string): string | null {
-  if (!fcEventId.startsWith("habit_")) return null;
-  const rest = fcEventId.slice("habit_".length);
-  return rest.split("_")[0] ?? null;
+  return fcEventId.startsWith("habit_") ? fcEventId.slice("habit_".length) : null;
 }
+
+const FIRST_HOUR = 9;
+/** The day runs to 04:00, so late sessions stay on the day they began. */
+const LAST_HOUR = 28;
+
+const startHour = (hhmm: string) => parseInt(hhmm.slice(0, 2), 10);
+
+const sameMonth = (a: Date, b: Date) =>
+  a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+
+/** "28 Dec – 3 Jan 2027", "January 2027" or "Friday, 1 January". */
+function rangeTitle(start: Date, endExclusive: Date, viewType: string): string {
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", o);
+  if (viewType === "dayGridMonth") return fmt(start, { month: "long", year: "numeric" });
+  const last = new Date(endExclusive);
+  last.setDate(last.getDate() - 1);
+  if (viewType === "timeGridDay")
+    return fmt(start, { weekday: "long", day: "numeric", month: "long" });
+  const from = sameMonth(start, last)
+    ? String(start.getDate())
+    : fmt(start, { day: "numeric", month: "short" });
+  return `${from} – ${fmt(last, { day: "numeric", month: "short", year: "numeric" })}`;
+}
+
+const VIEWS = [
+  { id: "timeGridDay", label: "Day" },
+  { id: "timeGridWeek", label: "Week" },
+  { id: "dayGridMonth", label: "Month" },
+  { id: "listWeek", label: "List" },
+] as const;
 
 function QuickAddEventModal({
   start,
@@ -50,7 +79,8 @@ function QuickAddEventModal({
       category: "learning",
       start: toNaiveISO(start),
       end: toNaiveISO(end),
-      status: "done",
+      // A slot in the future is a plan; only past sessions count as done.
+      status: start.getTime() > Date.now() ? "planned" : "done",
       priority: 2,
     });
     onClose();
@@ -59,16 +89,13 @@ function QuickAddEventModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md space-y-4 rounded-xl border bg-card p-5 shadow-xl">
+      <div className="relative z-10 w-full max-w-md space-y-4 rounded-xl border bg-background p-5 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Add session</h3>
           <Button variant="ghost" size="icon" className="size-8" onClick={onClose}>
             <X className="size-4" />
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Saved as <strong>Learning</strong> · <strong>Done</strong> — counts toward Progress.
-        </p>
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Title</label>
           <input
@@ -78,7 +105,7 @@ function QuickAddEventModal({
               if (e.key === "Enter") save();
             }}
             autoFocus
-            placeholder="e.g. Python — pandas practice"
+            placeholder="Python, pandas practice"
             className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
@@ -114,10 +141,14 @@ function EditModal({
   const [status, setStatus] = React.useState(event.status);
 
   const save = () => {
+    // An end before the start means the session ran past midnight.
+    const endDay = new Date(`${event.start.slice(0, 10)}T00:00:00`);
+    if (endTime < startTime) endDay.setDate(endDay.getDate() + 1);
+    const endIso = withTime(toNaiveISO(endDay), endTime);
     updateEvent(event.id, {
       title: title.trim(),
       start: withTime(event.start, startTime),
-      end: withTime(event.end, endTime),
+      end: endIso,
       category,
       status,
     });
@@ -127,7 +158,7 @@ function EditModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md space-y-4 rounded-xl border bg-card p-5 shadow-xl">
+      <div className="relative z-10 w-full max-w-md space-y-4 rounded-xl border bg-background p-5 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Edit event</h3>
           <Button variant="ghost" size="icon" className="size-8" onClick={onClose}>
@@ -156,11 +187,11 @@ function EditModal({
           <label className="text-xs text-muted-foreground">Time</label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <div className="space-y-1">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Start</span>
+              <span className="text-xs text-muted-foreground">Start</span>
               <TimeField value={startTime} onChange={setStartTime} disabled={locked} />
             </div>
             <div className="space-y-1">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">End</span>
+              <span className="text-xs text-muted-foreground">End</span>
               <TimeField value={endTime} onChange={setEndTime} disabled={locked} />
             </div>
           </div>
@@ -226,7 +257,7 @@ function EditModal({
               Delete
             </Button>
           )}
-          <Button onClick={save} disabled={locked || !title.trim()}>
+          <Button onClick={save} disabled={locked || !title.trim() || startTime === endTime}>
             Save
           </Button>
         </div>
@@ -253,7 +284,7 @@ function HabitEditModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-lg space-y-4 rounded-xl border bg-card p-5 shadow-xl">
+      <div className="relative z-10 w-full max-w-lg space-y-4 rounded-xl border bg-background p-5 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Edit learning session</h3>
           <Button variant="ghost" size="icon" className="size-8" onClick={onClose}>
@@ -282,10 +313,6 @@ function HabitEditModal({
           }}
           onCancel={onClose}
         />
-
-        {!locked ? null : (
-          <p className="text-xs text-muted-foreground">Was locked — you can delete it now.</p>
-        )}
 
         {!locked && (
           <Button
@@ -319,141 +346,209 @@ function HabitEditModal({
 }
 
 export function CalendarView() {
-  const events = useScheduleStore((s) => s.events) ?? [];
-  const habits = useScheduleStore((s) => s.habits) ?? [];
+  const events = useScheduleStore((s) => s.events);
+  const habits = useScheduleStore((s) => s.habits);
   const updateEvent = useScheduleStore((s) => s.updateEvent);
+  const calendarRef = React.useRef<FullCalendar>(null);
+  const [view, setView] = React.useState({ type: "timeGridWeek", title: "" });
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editingHabitId, setEditingHabitId] = React.useState<string | null>(null);
+  const [showRecurring, setShowRecurring] = React.useState(false);
   const [quickAdd, setQuickAdd] = React.useState<{ start: Date; end: Date } | null>(null);
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
+
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  // The sidebar and the timer change the width without a window resize.
+  React.useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const ro = new ResizeObserver(() => calendarRef.current?.getApi().updateSize());
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
 
   const fcEvents = React.useMemo(() => {
-    const evts = events
+    const paint = (hex: string) => ({ backgroundColor: `${hex}2e`, borderColor: hex });
+    const own = events
       .filter((e) => !eventEchoesHabitOnDay(e, habits))
-      .map((e) => {
-      const meta = CATEGORY_META[e.category] ?? CATEGORY_META.other;
-      return {
+      .map((e) => ({
         id: e.id,
         title: e.title,
         start: e.start,
         end: e.end,
-        backgroundColor: meta.hex,
-        borderColor: meta.hex,
-        classNames: e.status === "done" ? ["opacity-60"] : [],
-      };
-    });
-    const habitEvents = habitRecurringEvents(
+        editable: !e.locked,
+        ...paint((CATEGORY_META[e.category] ?? CATEGORY_META.other).hex),
+        classNames: e.status === "done" ? ["mdp-done"] : [],
+      }));
+    const recurring = habitRecurringEvents(
       habits,
-      (c) => (CATEGORY_META[c] ?? CATEGORY_META.habit).hex
-    );
-    return [...evts, ...habitEvents];
+      (cat) => (CATEGORY_META[cat] ?? CATEGORY_META.habit).hex
+    ).map((h) => ({ ...h, ...paint(h.borderColor) }));
+    return [...own, ...recurring];
   }, [events, habits]);
 
-  type EventArg = { event: { id: string; start: Date | null; end: Date | null } };
-  type SelectArg = {
-    start: Date;
-    end: Date;
-    view: { calendar: { unselect: () => void } };
-  };
-  type ClickArg = { event: { id: string } };
-  type HeaderArg = { date: Date; view: { type: string } };
+  // The grid starts at 9:00, earlier only if something is scheduled between 4:00 and 9:00.
+  const firstHour = React.useMemo(() => {
+    const hours = [
+      ...events.map((e) => startHour(e.start.slice(11, 16))),
+      ...habits.map((h) => startHour(h.time)),
+    ].filter((h) => h >= LAST_HOUR - 24 && h < FIRST_HOUR);
+    return Math.min(FIRST_HOUR, ...hours);
+  }, [events, habits]);
 
-  const pad2 = (n: number) => String(n).padStart(2, "0");
-  const dayHeaderContent = (arg: HeaderArg) => {
-    const wk = arg.date.toLocaleDateString("en-US", { weekday: "short" });
-    if (arg.view.type === "dayGridMonth") return wk;
-    return `${wk} ${pad2(arg.date.getDate())}.${pad2(arg.date.getMonth() + 1)}`;
+  const api = () => calendarRef.current?.getApi();
+
+  const onMove = (info: {
+    event: { id: string; start: Date | null; end: Date | null };
+    oldEvent: { start: Date | null; end: Date | null };
+    revert: () => void;
+  }) => {
+    const { event, oldEvent } = info;
+    if (!event.start) return info.revert();
+    const length =
+      oldEvent.start && oldEvent.end
+        ? oldEvent.end.getTime() - oldEvent.start.getTime()
+        : 3_600_000;
+    updateEvent(event.id, {
+      start: toNaiveISO(event.start),
+      end: toNaiveISO(event.end ?? new Date(event.start.getTime() + length)),
+    });
   };
 
-  const onDrop = (info: EventArg) => {
-    const { event } = info;
-    if (event.id.startsWith("habit_")) return;
-    if (event.start) {
-      updateEvent(event.id, {
-        start: toNaiveISO(event.start),
-        end: toNaiveISO(event.end ?? event.start),
-      });
+  const onSelect = (info: { start: Date; end: Date; allDay: boolean }) => {
+    let { start, end } = info;
+    if (info.allDay) {
+      // A day picked in the month view has no time: offer one evening hour, not 24.
+      start = new Date(start);
+      start.setHours(18, 0, 0, 0);
+      end = new Date(start.getTime() + 3_600_000);
     }
+    setQuickAdd({ start, end });
+    api()?.unselect();
   };
 
-  const onResize = (info: EventArg) => {
-    const { event } = info;
-    if (event.id.startsWith("habit_")) return;
-    if (event.start && event.end) {
-      updateEvent(event.id, {
-        start: toNaiveISO(event.start),
-        end: toNaiveISO(event.end),
-      });
-    }
-  };
-
-  const onSelect = (info: SelectArg) => {
-    setQuickAdd({ start: info.start, end: info.end });
-    info.view.calendar.unselect();
-  };
-
-  const onEventClick = (info: ClickArg) => {
+  const onEventClick = (info: { event: { id: string } }) => {
     const habitId = parseHabitId(info.event.id);
-    if (habitId) {
-      setEditingHabitId(habitId);
-      return;
-    }
-    setEditingId(info.event.id);
+    if (habitId) setEditingHabitId(habitId);
+    else setEditingId(info.event.id);
+  };
+
+  const dayHeader = (arg: { date: Date; view: { type: string } }) => {
+    const weekday = arg.date.toLocaleDateString("en-GB", { weekday: "short" });
+    return arg.view.type === "dayGridMonth" ? weekday : `${weekday} ${arg.date.getDate()}`;
   };
 
   const editing = events.find((e) => e.id === editingId) ?? null;
 
-  if (!mounted) {
-    return <div className="h-[600px] animate-pulse rounded-xl border bg-card" />;
-  }
-
   return (
-    <div className="space-y-6">
-    <div className="mdp-calendar rounded-xl border bg-card p-2 sm:p-4">
-      <FullCalendar
-        plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
-        initialView="timeGridWeek"
-        headerToolbar={{
-          left: "prev,next today",
-          center: "title",
-          right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek",
-        }}
-        buttonText={{
-          today: "Today",
-          month: "Month",
-          week: "Week",
-          day: "Day",
-          list: "List",
-        }}
-        firstDay={1}
-        nowIndicator
-        height="auto"
-        slotMinTime="09:00:00"
-        slotMaxTime="28:00:00"
-        slotDuration="00:30:00"
-        slotLabelInterval="01:00:00"
-        slotLabelFormat={{ hour: "numeric", minute: "2-digit", hour12: false, omitZeroMinute: true }}
-        dayHeaderContent={dayHeaderContent}
-        allDaySlot={false}
-        editable
-        selectable
-        selectMirror
-        events={fcEvents}
-        eventDrop={onDrop}
-        eventResize={onResize}
-        select={onSelect}
-        eventClick={onEventClick}
-      />
-      {editing && <EditModal event={editing} onClose={() => setEditingId(null)} />}
+    <div className="flex h-full flex-col px-2 pb-2 pt-2 sm:px-5 sm:pb-4 sm:pt-4">
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 px-1">
+        <h1 className="mr-auto text-xl font-semibold tracking-tight sm:text-2xl">{view.title}</h1>
+        <Button size="sm" variant="ghost" onClick={() => setShowRecurring(true)}>
+          <Repeat />
+          Recurring
+        </Button>
+        <div className="flex items-center">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            aria-label="Previous"
+            onClick={() => api()?.prev()}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => api()?.today()}>
+            Today
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            aria-label="Next"
+            onClick={() => api()?.next()}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+        <div className="flex rounded-xl bg-muted p-1">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={view.type === v.id}
+              onClick={() => api()?.changeView(v.id)}
+              className={cn(
+                "rounded-lg px-3 py-1 text-xs font-medium",
+                view.type === v.id ? "bg-background text-primary" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div ref={boxRef} className="mdp-calendar min-h-0 flex-1">
+        <FullCalendar
+          ref={calendarRef}
+          plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
+          initialView={window.innerWidth < 640 ? "timeGridDay" : "timeGridWeek"}
+          headerToolbar={false}
+          datesSet={({ view: v }) =>
+            setView({ type: v.type, title: rangeTitle(v.currentStart, v.currentEnd, v.type) })
+          }
+          firstDay={1}
+          nowIndicator
+          height="100%"
+          expandRows
+          dayMaxEvents
+          nextDayThreshold="04:00:00"
+          slotMinTime={`${String(firstHour).padStart(2, "0")}:00:00`}
+          slotMaxTime={`${LAST_HOUR}:00:00`}
+          slotDuration="01:00:00"
+          snapDuration="00:15:00"
+          slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+          eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+          dayHeaderContent={dayHeader}
+          allDaySlot={false}
+          editable
+          selectable
+          selectMirror
+          events={fcEvents}
+          eventDrop={onMove}
+          eventResize={onMove}
+          select={onSelect}
+          eventClick={onEventClick}
+        />
+      </div>
+
+      {editing && <EditModal key={editing.id} event={editing} onClose={() => setEditingId(null)} />}
       {editingHabitId && (
         <HabitEditModal habitId={editingHabitId} onClose={() => setEditingHabitId(null)} />
       )}
       {quickAdd && (
         <QuickAddEventModal start={quickAdd.start} end={quickAdd.end} onClose={() => setQuickAdd(null)} />
       )}
-    </div>
-    <LearningHabitsPanelBody />
+      {showRecurring && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setShowRecurring(false)} />
+          <div className="relative z-10 max-h-[85svh] w-full max-w-lg overflow-y-auto rounded-2xl border bg-background p-5 shadow-xl scrollbar-thin">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="font-semibold">Recurring sessions</h3>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                aria-label="Close"
+                onClick={() => setShowRecurring(false)}
+              >
+                <X />
+              </Button>
+            </div>
+            <LearningHabitsPanelBody />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

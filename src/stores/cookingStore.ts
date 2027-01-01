@@ -71,17 +71,19 @@ export const useCookingStore = create<CookingState>()(
         set((s) => ({
           recipes: [
             {
+              // Same recipe saved twice (Save, then heart) stays one entry.
               id: uid("rcp"),
               title: r.title,
               ingredients: r.ingredients,
               steps: r.steps,
               timeMinutes: r.timeMinutes,
               calories: r.calories,
-              favorite,
+              favorite:
+                favorite || s.recipes.some((x) => x.title === r.title && x.favorite),
               usesItems: r.usesItems,
               createdAt: new Date().toISOString(),
             },
-            ...s.recipes,
+            ...s.recipes.filter((x) => x.title !== r.title),
           ].slice(0, 50),
         })),
       toggleFavorite: (id) =>

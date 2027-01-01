@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { aiHeaders } from "@/lib/aiClient";
 import { Bot, Loader2, RefreshCw } from "lucide-react";
 import { useCareerStore } from "@/stores/careerStore";
 import { getBotUsername } from "@/lib/telegram/botClient";
@@ -24,7 +25,9 @@ export function TelegramLinkCard() {
     setSyncing(true);
     setSyncMsg(null);
     try {
-      const res = await fetch(`/api/telegram/sync?chatId=${encodeURIComponent(chatId)}`);
+      const res = await fetch(`/api/telegram/sync?chatId=${encodeURIComponent(chatId)}`, {
+        headers: aiHeaders(),
+      });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Sync failed");
       mergeTelegram(json.applications ?? []);

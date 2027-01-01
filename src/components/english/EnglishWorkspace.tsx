@@ -4,12 +4,8 @@ import * as React from "react";
 import {
   Sparkles,
   Loader2,
-  Flame,
-  BookOpen,
   Settings2,
-  RotateCcw,
   Star,
-  Check,
   ChevronRight,
 } from "lucide-react";
 import { useEnglishStore } from "@/stores/englishStore";
@@ -17,64 +13,57 @@ import { postAI } from "@/lib/aiClient";
 import type { EnglishVocabDrop } from "@/lib/ai/schemas";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { StatStrip } from "@/components/ui/stat-strip";
 import { Progress } from "@/components/ui/progress";
 import { useMounted } from "@/hooks/useMounted";
-import {
-  ALL_ENGLISH_CATEGORIES,
-  ENGLISH_CATEGORY_LABELS,
-} from "@/lib/englishConstants";
-import { todayDateKey, isDueForReview } from "@/lib/englishSrs";
+import { ENGLISH_CATEGORY_LABELS } from "@/lib/englishConstants";
+import { todayDateKey } from "@/lib/englishSrs";
 import { FlashcardPanel } from "./FlashcardPanel";
 import { QuizPanel } from "./QuizPanel";
 import { FinalReviewPanel } from "./FinalReviewPanel";
-import type { EnglishCategory, EnglishVocabWord } from "@/types";
+import type { EnglishVocabWord } from "@/types";
 import { cn } from "@/lib/utils";
-import { categoryMixTargets, collectKnownTerms } from "@/lib/englishVocabMix";
+import { collectKnownTerms } from "@/lib/englishVocabMix";
 
 function StatsBar() {
   const stats = useEnglishStore((s) => s.stats);
-  const dueCount = useEnglishStore(
-    (s) => Object.values(s.srs).filter((r) => isDueForReview(r)).length
-  );
+  // A streak is alive only if the last session was today or yesterday.
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const alive = (stats.lastStudyDate ?? "") >= todayDateKey(yesterday);
   return (
-    <div className="grid gap-3 sm:grid-cols-4">
-      <Card>
-        <CardContent className="flex items-center gap-3 p-4">
-          <Flame className="size-8 text-orange-500" />
-          <div>
-            <p className="text-2xl font-bold">{stats.streak}</p>
-            <p className="text-xs text-muted-foreground">day streak</p>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="flex items-center gap-3 p-4">
-          <BookOpen className="size-8 text-primary" />
-          <div>
-            <p className="text-2xl font-bold">{stats.totalWordsLearned}</p>
-            <p className="text-xs text-muted-foreground">words studied</p>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="flex items-center gap-3 p-4">
-          <Check className="size-8 text-green-600" />
-          <div>
-            <p className="text-2xl font-bold">{stats.averageScore}%</p>
-            <p className="text-xs text-muted-foreground">avg score</p>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="flex items-center gap-3 p-4">
-          <RotateCcw className="size-8 text-amber-600" />
-          <div>
-            <p className="text-2xl font-bold">{dueCount}</p>
-            <p className="text-xs text-muted-foreground">due for review</p>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <StatStrip
+      stats={[
+        { label: "Day streak", value: String(alive ? stats.streak : 0) },
+        { label: "Words studied", value: String(stats.totalWordsLearned) },
+        { label: "Average score", value: `${stats.averageScore}%` },
+      ]}
+    />
+  );
+}
+
+function NumberSelect({
+  value,
+  options,
+  onChange,
+}: {
+  value: number;
+  options: number[];
+  onChange: (v: number) => void;
+}) {
+  const all = options.includes(value) ? options : [...options, value].sort((a, b) => a - b);
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="rounded-lg border bg-background px-2 py-1"
+    >
+      {all.map((n) => (
+        <option key={n} value={n}>
+          {n}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -82,17 +71,6 @@ function SettingsPanel() {
   const settings = useEnglishStore((s) => s.settings);
   const updateSettings = useEnglishStore((s) => s.updateSettings);
   const [open, setOpen] = React.useState(false);
-
-  const toggleCategory = (cat: EnglishCategory) => {
-    const set = new Set(settings.focusCategories);
-    if (set.has(cat)) {
-      if (set.size <= 1) return;
-      set.delete(cat);
-    } else {
-      set.add(cat);
-    }
-    updateSettings({ focusCategories: [...set] });
-  };
 
   if (!open) {
     return (
@@ -106,79 +84,39 @@ function SettingsPanel() {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm">Learning settings</CardTitle>
+        <CardTitle className="text-sm">Settings</CardTitle>
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
           Close
         </Button>
       </CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        <div>
-          <label className="text-xs font-medium text-muted-foreground">
-            Words per day
-          </label>
-          <input
-            type="number"
-            min={5}
-            max={15}
+      <CardContent className="space-y-3 text-sm">
+        <label className="flex items-center justify-between gap-6">
+          Words per day
+          <NumberSelect
             value={settings.dailyWordCount}
-            onChange={(e) =>
-              updateSettings({ dailyWordCount: Number(e.target.value) || 10 })
-            }
-            className="mt-1 w-24 rounded-lg border bg-background px-2 py-1"
+            options={[5, 10, 15]}
+            onChange={(dailyWordCount) => updateSettings({ dailyWordCount })}
           />
-        </div>
-        <div>
-          <label className="text-xs font-medium text-muted-foreground">
-            Drop pool size (AI generates)
-          </label>
-          <input
-            type="number"
-            min={20}
-            max={30}
+        </label>
+        <label className="flex items-center justify-between gap-6">
+          Words to choose from
+          <NumberSelect
             value={settings.dropPoolSize}
-            onChange={(e) =>
-              updateSettings({ dropPoolSize: Number(e.target.value) || 20 })
-            }
-            className="mt-1 w-24 rounded-lg border bg-background px-2 py-1"
+            options={[20, 25, 30]}
+            onChange={(dropPoolSize) => updateSettings({ dropPoolSize })}
           />
-        </div>
-        <div>
-          <label className="text-xs font-medium text-muted-foreground">
-            Level
-          </label>
+        </label>
+        <label className="flex items-center justify-between gap-6">
+          Level
           <select
             value={settings.level}
-            onChange={(e) =>
-              updateSettings({ level: e.target.value as "B1" | "B1-B2" })
-            }
-            className="mt-1 rounded-lg border bg-background px-2 py-1"
+            onChange={(e) => updateSettings({ level: e.target.value as "B1" | "B1-B2" })}
+            className="rounded-lg border bg-background px-2 py-1"
           >
             <option value="B1">B1</option>
             <option value="B1-B2">B1–B2</option>
           </select>
-        </div>
-        <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">
-            Focus categories (at least one)
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {ALL_ENGLISH_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => toggleCategory(cat)}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs transition-colors",
-                  settings.focusCategories.includes(cat)
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted"
-                )}
-              >
-                {ENGLISH_CATEGORY_LABELS[cat]}
-              </button>
-            ))}
-          </div>
-        </div>
+        </label>
       </CardContent>
     </Card>
   );
@@ -290,13 +228,7 @@ function VocabularyDropPanel() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">1. Daily Vocabulary Drop</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            AI generates {settings.dropPoolSize} fresh words —{" "}
-            {categoryMixTargets(settings.dropPoolSize).everydayTarget} everyday life,{" "}
-            {categoryMixTargets(settings.dropPoolSize).techTarget} ML/IT. Pick exactly{" "}
-            {settings.dailyWordCount} for today.
-          </p>
+          <CardTitle className="text-base">Choose words</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {dropWords.length === 0 ? (
@@ -306,7 +238,7 @@ function VocabularyDropPanel() {
               ) : (
                 <Sparkles className="size-4" />
               )}
-              Generate today&apos;s vocabulary
+              Get today&apos;s words
             </Button>
           ) : (
             <>
@@ -338,11 +270,11 @@ function VocabularyDropPanel() {
               )}
               <div className="flex flex-wrap gap-2">
                 <Button onClick={onConfirm} disabled={selectedCount !== settings.dailyWordCount}>
-                  Start learning session
+                  Start
                   <ChevronRight className="size-4" />
                 </Button>
                 <Button variant="outline" onClick={generateDrop} disabled={loading}>
-                  Regenerate drop
+  Other words
                 </Button>
               </div>
             </>
@@ -350,8 +282,7 @@ function VocabularyDropPanel() {
           {error && <p className="text-sm text-destructive">{error}</p>}
           {syncHint && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              Enable Sync in the sidebar and enter your personal code for fresh AI words.
-              A local 20-word pack (10 everyday + 10 ML/IT) is used until then.
+              Turn on sync to get fresh words. These come from a built-in list.
             </p>
           )}
         </CardContent>
@@ -364,7 +295,6 @@ function VocabularyDropPanel() {
 
 function SessionCompletePanel() {
   const session = useEnglishStore((s) => s.activeSession);
-  const quizQuestions = useEnglishStore((s) => s.quizQuestions);
   const resetTodaySession = useEnglishStore((s) => s.resetTodaySession);
   if (!session || session.phase !== "complete") return null;
 
@@ -374,23 +304,19 @@ function SessionCompletePanel() {
   return (
     <Card className="border-primary/30 bg-primary/5">
       <CardHeader>
-        <CardTitle className="text-base">Session complete</CardTitle>
+        <CardTitle className="text-base">Done</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-3xl font-bold">{session.finalScore ?? 0}%</p>
         <p className="text-sm text-muted-foreground">
           Final review {reviewCorrect}/{wordCount}
         </p>
-        <p className="text-xs text-muted-foreground">
-          Practice (not scored): Matching {session.matchingCorrect}/{wordCount} · Quiz{" "}
-          {session.quizCorrect}/{quizQuestions.length}
-        </p>
         <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
           {(session.recommendations ?? []).map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>
-        <Button onClick={resetTodaySession}>Start a new session tomorrow</Button>
+        <Button onClick={resetTodaySession}>Close</Button>
       </CardContent>
     </Card>
   );
@@ -417,7 +343,7 @@ function PhaseSteps() {
             i <= idx ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
           )}
         >
-          {i + 1}. {s.label}
+          {s.label}
         </span>
       ))}
     </div>
@@ -439,32 +365,20 @@ export function EnglishWorkspace() {
   }, [ensureHistoryBackfill, expireStaleSession]);
 
   if (!mounted) {
-    return <div className="h-64 animate-pulse rounded-xl border bg-card" />;
+    return <div className="h-64 animate-pulse rounded-2xl bg-card" />;
   }
 
   const todayDone = history.some((h) => h.dateKey === today);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">English Boost</h2>
-          <p className="text-sm text-muted-foreground">
-            B1-B2 daily practice: 10 words, flashcards, quizzes, spaced repetition
-          </p>
-        </div>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <StatsBar />
         <SettingsPanel />
       </div>
 
-      <StatsBar />
-
       {todayDone && !activeSession && (
-        <Card>
-          <CardContent className="p-4 text-sm text-muted-foreground">
-            You already completed today&apos;s session. Great job! Come back tomorrow
-            for a new vocabulary drop.
-          </CardContent>
-        </Card>
+        <p className="text-sm text-positive">Today&apos;s session is done.</p>
       )}
 
       {activeSession && <PhaseSteps />}
@@ -482,7 +396,7 @@ export function EnglishWorkspace() {
       {history.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Recent history</CardTitle>
+            <CardTitle className="text-sm">Recent sessions</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="space-y-2 text-sm">

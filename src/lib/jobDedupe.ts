@@ -118,3 +118,16 @@ export function findApplicationByUrl(
 ): JobApplication | undefined {
   return apps.find((a) => sameJobUrl(a.url, url));
 }
+
+/**
+ * Statistics need only status, source and dates. Cover letters and descriptions stay in
+ * the bot's own database: with them the store outgrew the 512 KB sync limit.
+ */
+export function slimBotApplication(app: JobApplication): JobApplication {
+  if (!app.id.startsWith("search-job-")) return app;
+  const { description: _d, coverLetter: _c, notes: _n, ...rest } = app;
+  void _d;
+  void _c;
+  void _n;
+  return rest;
+}

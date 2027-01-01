@@ -2,12 +2,10 @@
 
 import * as React from "react";
 import {
-  Refrigerator,
   Sparkles,
   Loader2,
   Plus,
   Trash2,
-  ChefHat,
   Heart,
   Clock,
   Flame,
@@ -40,11 +38,8 @@ function FridgeCard() {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center gap-3 space-y-0">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-          <Refrigerator className="size-4" />
-        </span>
-        <CardTitle className="text-sm">Fridge</CardTitle>
+      <CardHeader>
+        <CardTitle className="text-base">Fridge</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex gap-2">
@@ -57,7 +52,7 @@ function FridgeCard() {
                 setManual("");
               }
             }}
-            placeholder="Add a single item manually"
+            placeholder="Add an item"
             className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <Button
@@ -73,8 +68,8 @@ function FridgeCard() {
         </div>
 
         {fridge.length === 0 ? (
-          <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
-            Your fridge is empty. Add items above.
+          <p className="py-4 text-center text-sm text-muted-foreground">
+            Empty
           </p>
         ) : (
           <>
@@ -97,13 +92,14 @@ function FridgeCard() {
             </div>
             <ul className="space-y-1.5">
               {fridge.map((f) => (
-                <li key={f.id} className="flex items-center gap-2 rounded-lg border px-3 py-1.5">
+                <li key={f.id} className="flex items-center gap-2 rounded-lg bg-background px-3 py-1.5">
                   <input
                     value={f.name}
                     onChange={(e) => updateItem(f.id, { name: e.target.value })}
                     className="min-w-0 flex-1 bg-transparent text-sm outline-none"
                   />
                   <button
+                    aria-label={`Remove ${f.name}`}
                     onClick={() => removeItem(f.id)}
                     className="text-muted-foreground hover:text-destructive"
                   >
@@ -201,11 +197,8 @@ function SuggestionsCard() {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center gap-3 space-y-0">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <ChefHat className="size-4" />
-        </span>
-        <CardTitle className="text-sm">What should I cook today?</CardTitle>
+      <CardHeader>
+        <CardTitle className="text-base">Recipe ideas</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex gap-2">
@@ -216,7 +209,7 @@ function SuggestionsCard() {
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") suggest();
             }}
             rows={2}
-            placeholder="e.g. chicken wings thawing today — dinner with them · quick pasta · что-то из яиц на завтрак"
+            placeholder="Quick dinner with chicken"
             className="min-w-0 flex-1 resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <Button onClick={suggest} disabled={loading}>
@@ -233,11 +226,7 @@ function SuggestionsCard() {
               <RecipeCard key={i} recipe={r} onSave={(fav) => saveRecipe(r, fav)} />
             ))}
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Describe what you want in your own words — thawing food, dinner tonight, a specific ingredient.
-          </p>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   );
@@ -252,16 +241,13 @@ function SavedRecipesCard() {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center gap-3 space-y-0">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-          <Heart className="size-4" />
-        </span>
-        <CardTitle className="text-sm">Favorite recipes & history</CardTitle>
+      <CardHeader>
+        <CardTitle className="text-base">Saved recipes</CardTitle>
       </CardHeader>
       <CardContent>
         <ul className="space-y-1.5">
           {recipes.map((r) => (
-            <li key={r.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+            <li key={r.id} className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
               <button
                 onClick={() => toggleFavorite(r.id)}
                 className={r.favorite ? "text-rose-500" : "text-muted-foreground hover:text-rose-500"}
@@ -269,7 +255,19 @@ function SavedRecipesCard() {
               >
                 <Heart className={`size-4 ${r.favorite ? "fill-current" : ""}`} />
               </button>
-              <span className="flex-1 truncate">{r.title}</span>
+              <details className="min-w-0 flex-1">
+                <summary className="cursor-pointer truncate">{r.title}</summary>
+                <ul className="mt-2 list-inside list-disc text-muted-foreground">
+                  {r.ingredients.map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+                <ol className="mt-2 list-inside list-decimal space-y-1 pb-1">
+                  {r.steps.map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ol>
+              </details>
               <span className="text-xs text-muted-foreground">{r.timeMinutes} min</span>
               <button
                 onClick={() => removeRecipe(r.id)}
@@ -289,15 +287,15 @@ export function CookingWorkspace() {
   const mounted = useMounted();
   if (!mounted) {
     return (
-      <div className="mx-auto max-w-4xl space-y-4">
-        <div className="h-64 animate-pulse rounded-xl border bg-card" />
-        <div className="h-48 animate-pulse rounded-xl border bg-card" />
+      <div className="space-y-4">
+        <div className="h-64 animate-pulse rounded-2xl bg-card" />
+        <div className="h-48 animate-pulse rounded-2xl bg-card" />
       </div>
     );
   }
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="grid gap-6 lg:grid-cols-2">
+    <div className="space-y-4">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <FridgeCard />
         <SuggestionsCard />
       </div>

@@ -4,59 +4,66 @@
 
 @layer base {
   :root {
+    /* canvas = app frame, background = the sheet on it, card = quiet block in the sheet */
+    --canvas: 255 38% 96%;
     --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --foreground: 255 28% 14%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card: 255 45% 98%;
+    --card-foreground: 255 28% 14%;
 
-    --primary: 262 83% 58%;
+    --primary: 260 78% 57%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
+    --secondary: 255 30% 94%;
+    --secondary-foreground: 255 28% 18%;
 
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted: 255 30% 94%;
+    --muted-foreground: 255 9% 42%;
 
-    --accent: 262 83% 96%;
-    --accent-foreground: 262 83% 40%;
+    --accent: 258 85% 95%;
+    --accent-foreground: 260 70% 42%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --positive: 162 80% 30%;
 
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 262 83% 58%;
+    --destructive: 354 72% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 255 24% 90%;
+    --input: 255 20% 85%;
+    --ring: 260 78% 57%;
 
     --radius: 0.75rem;
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
+    --canvas: 256 24% 9%;
+    --background: 256 20% 12%;
+    --foreground: 255 25% 95%;
 
-    --card: 240 10% 5.9%;
-    --card-foreground: 0 0% 98%;
+    --card: 256 18% 15%;
+    --card-foreground: 255 25% 95%;
 
-    --primary: 263 70% 65%;
-    --primary-foreground: 240 10% 3.9%;
+    --primary: 258 88% 74%;
+    --primary-foreground: 256 40% 12%;
 
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
+    --secondary: 256 15% 21%;
+    --secondary-foreground: 255 25% 95%;
 
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
+    --muted: 256 15% 21%;
+    --muted-foreground: 255 12% 70%;
 
-    --accent: 263 40% 20%;
-    --accent-foreground: 263 70% 85%;
+    --accent: 258 35% 25%;
+    --accent-foreground: 258 90% 88%;
 
-    --destructive: 0 62.8% 50.6%;
-    --destructive-foreground: 0 0% 98%;
+    --positive: 160 55% 58%;
 
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 18%;
-    --ring: 263 70% 65%;
+    --destructive: 354 75% 64%;
+    --destructive-foreground: 256 40% 10%;
+
+    --border: 256 14% 23%;
+    --input: 256 14% 30%;
+    --ring: 258 88% 74%;
   }
 }
 
@@ -65,7 +72,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-canvas text-foreground;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -90,46 +97,75 @@
   }
 }
 
-/* FullCalendar theming via CSS variables (light + dark) */
+/* FullCalendar: fills its parent, so the page never scrolls */
 .mdp-calendar {
   --fc-border-color: hsl(var(--border));
   --fc-page-bg-color: transparent;
   --fc-neutral-bg-color: hsl(var(--muted));
-  --fc-today-bg-color: hsl(var(--primary) / 0.08);
+  --fc-today-bg-color: hsl(var(--primary) / 0.06);
   --fc-now-indicator-color: hsl(var(--destructive));
-  --fc-event-text-color: #ffffff;
+  --fc-event-text-color: hsl(var(--foreground));
 }
 .mdp-calendar .fc {
   font-size: 0.8rem;
 }
-.mdp-calendar .fc .fc-toolbar-title {
-  font-size: 1rem;
-  font-weight: 600;
+.mdp-calendar .fc-theme-standard .fc-scrollgrid {
+  border: none;
+}
+.mdp-calendar .fc-theme-standard th {
+  border-inline-color: transparent;
+}
+.mdp-calendar .fc .fc-scrollgrid-section > * {
+  border-right: 0;
 }
 .mdp-calendar .fc .fc-col-header-cell-cushion,
 .mdp-calendar .fc .fc-daygrid-day-number,
-.mdp-calendar .fc .fc-timegrid-slot-label-cushion,
 .mdp-calendar .fc .fc-list-day-text,
 .mdp-calendar .fc .fc-list-day-side-text {
   color: hsl(var(--foreground));
+  font-weight: 500;
   text-decoration: none;
 }
-.mdp-calendar .fc .fc-button {
-  background: hsl(var(--secondary));
-  border: 1px solid hsl(var(--border));
-  color: hsl(var(--secondary-foreground));
-  text-transform: capitalize;
+.mdp-calendar .fc .fc-col-header-cell-cushion {
+  padding: 0.35rem 0.25rem;
+}
+.mdp-calendar .fc .fc-day-today .fc-col-header-cell-cushion {
+  color: hsl(var(--primary));
+}
+.mdp-calendar .fc .fc-timegrid-slot-label-cushion {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Let hour rows shrink to fit the screen */
+.mdp-calendar .fc .fc-timegrid-slot {
+  height: 1.05rem;
+  line-height: 1;
+}
+.mdp-calendar .fc .fc-timegrid-slot-label-frame {
+  line-height: 1;
+}
+.mdp-calendar .fc .fc-event {
+  cursor: pointer;
+}
+.mdp-calendar .fc .fc-timegrid-event,
+.mdp-calendar .fc .fc-daygrid-block-event {
+  border-width: 0 0 0 3px;
+  border-radius: 0.375rem;
   box-shadow: none;
+  font-weight: 500;
 }
-.mdp-calendar .fc .fc-button:hover {
-  background: hsl(var(--accent));
-  color: hsl(var(--accent-foreground));
+.mdp-calendar .fc .fc-timegrid-event .fc-event-main {
+  padding: 1px 4px;
 }
-.mdp-calendar .fc .fc-button-primary:not(:disabled).fc-button-active,
-.mdp-calendar .fc .fc-button-primary:not(:disabled):active {
-  background: hsl(var(--primary));
-  border-color: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
+.mdp-calendar .fc .mdp-recurring {
+  border-left-style: dashed;
+}
+.mdp-calendar .fc .mdp-done {
+  opacity: 0.65;
+}
+.mdp-calendar .fc .fc-list {
+  border: none;
 }
 .mdp-calendar .fc .fc-list-event:hover td {
   background: hsl(var(--accent));
@@ -137,9 +173,14 @@
 .mdp-calendar .fc-theme-standard .fc-list-day-cushion {
   background: hsl(var(--muted));
 }
-.mdp-calendar .fc-toolbar.fc-header-toolbar {
-  flex-wrap: wrap;
-  gap: 0.5rem;
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Minimal markdown styling for CV preview / reports */

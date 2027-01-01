@@ -1,10 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { APP_NAME } from "@/config/nav";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+// Onest: one family drawn for both Latin and Cyrillic. Two files, because next/font
+// cannot set unicode-range; the browser falls through to the second per glyph.
+const latin = localFont({
+  src: "./fonts/onest-latin-wght-normal.woff2",
+  weight: "100 900",
+  variable: "--font-latin",
+  adjustFontFallback: false,
+});
+const cyrillic = localFont({
+  src: "./fonts/onest-cyrillic-wght-normal.woff2",
+  weight: "100 900",
+  variable: "--font-cyrillic",
+  adjustFontFallback: false,
+});
 
 export const metadata: Metadata = {
   title: {
@@ -14,6 +27,7 @@ export const metadata: Metadata = {
   description:
     "Personal AI assistant for life, learning and career: schedule, progress, cooking and work.",
   applicationName: APP_NAME,
+  robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
     title: APP_NAME,
@@ -27,13 +41,11 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f1f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#14111c" },
   ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 export default function RootLayout({
@@ -41,7 +53,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans antialiased`}>
+      <body className={`${latin.variable} ${cyrillic.variable} font-sans antialiased`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

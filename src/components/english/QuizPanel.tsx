@@ -160,15 +160,15 @@ export function QuizPanel() {
       setMatched((m) => new Set(m).add(termId));
       setPairStyle((p) => ({ ...p, [termId]: colorIndex }));
       setPickedTerm(null);
-      recordMatchingPair(termId);
+      recordMatchingPair();
     };
 
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">2B. Practice — Matching</CardTitle>
+          <CardTitle className="text-base">Match the pairs</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Match English terms with Russian translations ({matched.size}/{terms.length})
+            {matched.size} of {terms.length}
           </p>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -209,7 +209,7 @@ export function QuizPanel() {
           {matchingReady && (
             <div className="col-span-full space-y-2 border-t pt-4">
               <p className="text-sm font-medium text-green-600">
-                All matched! +{session.matchingCorrect} toward session score
+                All matched
               </p>
               <Button
                 size="sm"
@@ -221,7 +221,6 @@ export function QuizPanel() {
                 Continue to questions
                 <ChevronRight className="size-4" />
               </Button>
-              <p className="text-xs text-muted-foreground">Press Enter to continue</p>
             </div>
           )}
         </CardContent>
@@ -231,18 +230,11 @@ export function QuizPanel() {
 
   if (!q) return null;
 
-  const typeLabel =
-    q.type === "multiple_choice"
-      ? "Multiple choice"
-      : q.type === "fill_blank"
-        ? "Fill in the blank"
-        : "Question";
-
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">
-          2B. Practice — {typeLabel} ({progress + 1}/{quizQuestions.length})
+          {progress + 1} of {quizQuestions.length}
         </CardTitle>
         <p className="text-sm">{q.prompt}</p>
       </CardHeader>
@@ -290,7 +282,6 @@ export function QuizPanel() {
               {progress + 1 >= quizQuestions.length ? "Final test" : "Next"}
               <ChevronRight className="size-4" />
             </Button>
-            <p className="text-xs text-muted-foreground">Press Enter to continue</p>
           </div>
         )}
       </CardContent>

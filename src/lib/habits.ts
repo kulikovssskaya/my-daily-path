@@ -30,6 +30,11 @@ export function normalizeHabitTime(raw: string): string {
   return `${pad(hh)}:${pad(mm)}`;
 }
 
+/** "HH:MM" for an end time that may run past midnight. */
+function minutesToTime(total: number) {
+  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+}
+
 function dayKey(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
@@ -44,15 +49,15 @@ export function habitOccurrencesForDate(habits: Habit[], date: Date): HabitOccur
       const [hh, mm] = h.time.split(":").map((n) => parseInt(n, 10));
       const startMin = (hh || 0) * 60 + (mm || 0);
       const endMin = startMin + h.duration;
-      const eh = Math.min(Math.floor(endMin / 60), 23);
-      const em = endMin % 60;
+      const endDate = new Date(date);
+      endDate.setDate(endDate.getDate() + Math.floor(endMin / 1440));
       return {
         id: `habit_${h.id}_${key}`,
         habitId: h.id,
         title: h.title,
         category: h.category,
         start: `${key}T${pad(hh || 0)}:${pad(mm || 0)}:00`,
-        end: `${key}T${pad(eh)}:${pad(em)}:00`,
+        end: `${dayKey(endDate)}T${minutesToTime(endMin % 1440)}:00`,
       };
     });
 }
@@ -74,14 +79,14 @@ export function habitRecurringEvents(
     const [hh, mm] = h.time.split(":").map((n) => parseInt(n, 10));
     const startMin = (hh || 0) * 60 + (mm || 0);
     const endMin = startMin + h.duration;
-    const eh = Math.min(Math.floor(endMin / 60), 23);
-    const em = endMin % 60;
     return {
       id: `habit_${h.id}`,
-      title: `${h.title} (habit)`,
+      title: h.title,
       daysOfWeek: h.weekdays,
       startTime: `${pad(hh || 0)}:${pad(mm || 0)}`,
-      endTime: `${pad(eh)}:${pad(em)}`,
+      // FullCalendar takes "24:30" as half past midnight on the next day.
+      endTime: minutesToTime(endMin),
+      classNames: ["mdp-recurring"],
       backgroundColor: colorOf(h.category),
       borderColor: colorOf(h.category),
       editable: false,

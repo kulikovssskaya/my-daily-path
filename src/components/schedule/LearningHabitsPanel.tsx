@@ -1,10 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Repeat, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useScheduleStore } from "@/stores/scheduleStore";
 import { normalizeHabitTime, HABIT_WEEKDAYS } from "@/lib/habits";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TimeField, DurationField } from "@/components/schedule/ScheduleFields";
@@ -91,19 +90,7 @@ export function LearningHabitsPanelBody() {
   };
 
   return (
-    <Card>
-      <CardHeader className="flex-row items-center gap-3 space-y-0">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-          <Repeat className="size-4" />
-        </span>
-        <div>
-          <CardTitle className="text-sm">Recurring learning</CardTitle>
-          <p className="text-xs text-muted-foreground">
-            Change time with dropdowns or ±15 min — saves immediately
-          </p>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <div className="space-y-4">
         {habits.length > 0 && (
           <ul className="space-y-2">
             {habits.map((h) => (
@@ -112,12 +99,11 @@ export function LearningHabitsPanelBody() {
           </ul>
         )}
 
-        <div className="space-y-3 rounded-lg border border-dashed p-3">
-          <p className="text-xs font-medium text-muted-foreground">Add learning session</p>
+        <div className="space-y-3 rounded-xl bg-card p-3">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Learning with dad"
+            placeholder="New session, e.g. Learning with dad"
             className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <div className="flex flex-wrap gap-1.5">
@@ -150,7 +136,6 @@ export function LearningHabitsPanelBody() {
             </Button>
           </div>
         </div>
-      </CardContent>
-    </Card>
+    </div>
   );
 }

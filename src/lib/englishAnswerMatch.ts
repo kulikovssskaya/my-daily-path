@@ -126,12 +126,3 @@ export function matchesTranslation(given: string, translationRu: string): boolea
   }
   return false;
 }
-
-export function matchesFinalReviewAnswer(
-  given: string,
-  term: string,
-  translationRu: string
-): boolean {
-  if (!given.trim()) return false;
-  return matchesEnglishTerm(given, term) || matchesTranslation(given, translationRu);
-}
