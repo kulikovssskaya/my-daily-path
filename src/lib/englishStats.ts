@@ -1,7 +1,7 @@
 import type { EnglishDayRecord, EnglishDailySession, EnglishStats, EnglishVocabWord } from "@/types";
 
 export function countUniqueStudiedWords(
-  history: EnglishDayRecord[],
+  history: Pick<EnglishDayRecord, "wordIds">[],
   vocabulary: Pick<EnglishVocabWord, "id" | "term">[] = []
 ): number {
   const studiedIds = new Set(history.flatMap((h) => h.wordIds));
