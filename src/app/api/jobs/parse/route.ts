@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guardAiRequest } from "@/lib/ai/aiAuthServer";
 import {
   fetchAndParseJobUrl,
   parseManualJobText,
@@ -8,7 +9,11 @@ import type { ParsedJobPosting } from "@/types";
 
 export const runtime = "nodejs";
 
+/** Fetches any page by URL, so it is open only to the owner. */
 export async function POST(req: Request) {
+  const denied = guardAiRequest(req);
+  if (denied) return denied;
+
   const body = await req.json().catch(() => ({}));
   const url = typeof body?.url === "string" ? body.url.trim() : "";
   const manualText = typeof body?.manualText === "string" ? body.manualText.trim() : "";

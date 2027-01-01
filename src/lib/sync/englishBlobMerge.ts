@@ -161,9 +161,15 @@ function mergeHistory(
   const byDate = new Map<string, EnglishDayRecord>();
   for (const record of [...a, ...b]) {
     const existing = byDate.get(record.dateKey);
-    if (!existing || isBetterHistoryRecord(record, existing)) {
+    if (!existing) {
       byDate.set(record.dateKey, record);
+      continue;
     }
+    const better = isBetterHistoryRecord(record, existing) ? record : existing;
+    byDate.set(record.dateKey, {
+      ...better,
+      wordIds: [...new Set([...existing.wordIds, ...record.wordIds])],
+    });
   }
   return [...byDate.values()]
     .sort((x, y) => y.dateKey.localeCompare(x.dateKey))
@@ -208,14 +214,14 @@ function mergeActiveSession(
   a: EnglishDailySession | null,
   b: EnglishDailySession | null
 ): EnglishDailySession | null {
-  if (!a) return b;
-  if (!b) return a;
-
-  if (a.dateKey !== b.dateKey) {
-    if (a.phase === "complete" && b.phase !== "complete") return a;
-    if (b.phase === "complete" && a.phase !== "complete") return b;
-    return a.dateKey > b.dateKey ? a : b;
+  // A finished session is already in history: closing it must not be undone by the cloud copy.
+  if (!a || !b) {
+    const only = a ?? b;
+    return only?.phase === "complete" ? null : only;
   }
+
+  // Yesterday's finished session must not replace the one in progress today.
+  if (a.dateKey !== b.dateKey) return a.dateKey > b.dateKey ? a : b;
 
   return sessionProgress(a) >= sessionProgress(b) ? a : b;
 }

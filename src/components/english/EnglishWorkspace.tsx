@@ -179,6 +179,7 @@ function VocabularyDropPanel() {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [selectError, setSelectError] = React.useState<string | null>(null);
+  const [builtIn, setBuiltIn] = React.useState(false);
   const [syncHint, setSyncHint] = React.useState(false);
 
   const dropWords = (activeSession?.dropWordIds ?? [])
@@ -202,6 +203,7 @@ function VocabularyDropPanel() {
         knownTerms: collectKnownTerms(vocabulary, history),
       });
       applyVocabDrop(res.data);
+      setBuiltIn(Boolean(res.usedFallback));
       if (res.needsKey) {
         setSyncHint(true);
         window.dispatchEvent(new Event("mdp-open-sync-setup"));
@@ -280,6 +282,11 @@ function VocabularyDropPanel() {
             </>
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
+          {builtIn && !syncHint && (
+            <p className="text-sm text-muted-foreground">
+              AI is not available now. These words come from a built-in list.
+            </p>
+          )}
           {syncHint && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
               Turn on sync to get fresh words. These come from a built-in list.

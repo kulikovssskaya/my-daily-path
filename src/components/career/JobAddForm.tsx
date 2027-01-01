@@ -4,6 +4,7 @@ import * as React from "react";
 import { Loader2, Plus } from "lucide-react";
 import { useCareerStore } from "@/stores/careerStore";
 import type { ParsedJobPosting } from "@/types";
+import { aiHeaders } from "@/lib/aiClient";
 import { Button } from "@/components/ui/button";
 
 function looksParsed(data: ParsedJobPosting | undefined): boolean {
@@ -53,9 +54,14 @@ export function JobAddForm() {
     try {
       const res = await fetch("/api/jobs/parse", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: aiHeaders(),
         body: JSON.stringify({ url: trimmed }),
       });
+      if (res.status === 401) {
+        setError("Turn on sync to read the link, or enter the role and company.");
+        setShowFields(true);
+        return;
+      }
       const json = await res.json();
       const data = (res.ok ? json.data : json.partial) as ParsedJobPosting | undefined;
 

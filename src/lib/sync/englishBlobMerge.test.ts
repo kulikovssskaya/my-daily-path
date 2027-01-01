@@ -208,3 +208,36 @@ describe("finalizeEnglishState", () => {
     expect(reconciled.stats.totalSessionsCompleted).toBe(3);
   });
 });
+
+describe("active session merge", () => {
+  const session = (over: object) => ({
+    id: "s1",
+    dateKey: "2027-01-01",
+    dropWordIds: [],
+    selectedWordIds: [],
+    phase: "quiz",
+    flashcardIndex: 0,
+    flashcardResults: {},
+    matchingCorrect: 0,
+    matchingDone: false,
+    quizProgress: 0,
+    quizCorrect: 0,
+    ...over,
+  });
+  const blob = (activeSession: unknown) =>
+    JSON.stringify({ state: { vocabulary: [], history: [], srs: {}, activeSession }, version: 7 });
+  const merged = (a: unknown, b: unknown) =>
+    JSON.parse(mergeEnglishPersistBlobs(blob(a), blob(b))).state.activeSession;
+  const done = { phase: "complete", finalScore: 80 };
+
+  it("keeps today's progress over yesterday's finished session", () => {
+    const old = session({ id: "s0", dateKey: "2026-12-31", ...done, completedAt: "2026-12-31T10:00:00" });
+    expect(merged(old, session({}))?.id).toBe("s1");
+    expect(merged(session({}), old)?.id).toBe("s1");
+  });
+
+  it("does not bring back a finished session that was closed", () => {
+    expect(merged(null, session({ ...done, completedAt: "2027-01-01T10:00:00" }))).toBeNull();
+    expect(merged(null, session({}))?.id).toBe("s1");
+  });
+});

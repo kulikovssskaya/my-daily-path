@@ -431,7 +431,7 @@ export const useEnglishStore = create<EnglishState>()(
       expireStaleSession: () =>
         set((s) => {
           const sess = s.activeSession;
-          if (!sess || sess.phase === "complete") return s;
+          if (!sess) return s;
           if (sess.dateKey === todayDateKey()) return s;
           return { activeSession: null, quizQuestions: [] };
         }),

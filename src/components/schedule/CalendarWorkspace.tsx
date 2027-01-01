@@ -35,16 +35,9 @@ class CalendarErrorBoundary extends React.Component<
           <Button
             className="mt-4"
             variant="outline"
-            onClick={() => {
-              try {
-                localStorage.removeItem("mdp-schedule");
-              } catch {
-                /* ignore */
-              }
-              window.location.reload();
-            }}
+            onClick={() => window.location.reload()}
           >
-            Reset schedule data & reload
+            Reload
           </Button>
         </div>
       );

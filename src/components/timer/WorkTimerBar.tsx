@@ -3,20 +3,15 @@
 import * as React from "react";
 import { ChevronRight, Play, Square, Timer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CATEGORY_OPTIONS } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 import { useTimerStore, formatTimerElapsed } from "@/stores/timerStore";
-import { useProgressStore } from "@/stores/progressStore";
-import type { EventCategory } from "@/types";
 
 export function WorkTimerBar({ className }: { className?: string }) {
   const active = useTimerStore((s) => s.active);
-  const draft = useTimerStore((s) => s.draft);
-  const setDraft = useTimerStore((s) => s.setDraft);
+  const title = useTimerStore((s) => s.title);
+  const setTitle = useTimerStore((s) => s.setTitle);
   const start = useTimerStore((s) => s.start);
   const stop = useTimerStore((s) => s.stop);
-  const discard = useTimerStore((s) => s.discard);
-  const tracks = useProgressStore((s) => s.tracks);
 
   const [open, setOpen] = React.useState(false);
   const [elapsedMs, setElapsedMs] = React.useState(0);
@@ -50,10 +45,8 @@ export function WorkTimerBar({ className }: { className?: string }) {
       setLastMessage(
         `Saved ${formatTimerElapsed((session.endedAt ?? 0) - session.startedAt)} to calendar`
       );
-    } else if ((session.endedAt ?? 0) - session.startedAt < 60_000) {
-      setLastMessage("Under 1 min — not saved");
     } else {
-      setLastMessage("Stopped (not saved)");
+      setLastMessage("Under a minute, not saved");
     }
   };
 
@@ -103,58 +96,16 @@ export function WorkTimerBar({ className }: { className?: string }) {
         </Button>
       </div>
 
-      <div className="space-y-1">
-        <label className="text-[10px] text-muted-foreground">Title</label>
-        <input
-          value={draft.title}
-          onChange={(e) => setDraft({ title: e.target.value })}
-          placeholder="What are you working on?"
-          className="w-full rounded-lg border bg-background px-2.5 py-1.5 text-sm"
-        />
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-[10px] text-muted-foreground">Category</label>
-        <select
-          value={draft.category}
-          onChange={(e) => setDraft({ category: e.target.value as EventCategory })}
-          className="w-full rounded-lg border bg-background px-2.5 py-1.5 text-sm"
-        >
-          {CATEGORY_OPTIONS.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {draft.category === "learning" && tracks.length > 0 ? (
-        <div className="space-y-1">
-          <label className="text-[10px] text-muted-foreground">Track</label>
-          <select
-            value={draft.trackId}
-            onChange={(e) => setDraft({ trackId: e.target.value })}
-            className="w-full rounded-lg border bg-background px-2.5 py-1.5 text-sm"
-          >
-            <option value="">—</option>
-            {tracks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        <input
-          type="checkbox"
-          checked={draft.saveToCalendar}
-          onChange={(e) => setDraft({ saveToCalendar: e.target.checked })}
-          className="rounded"
-        />
-        Save to calendar
-      </label>
+      <input
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") start();
+        }}
+        placeholder="Title"
+        aria-label="Title"
+        className="w-full rounded-lg border bg-background px-2.5 py-1.5 text-sm"
+      />
 
       <div className="flex gap-2 pt-1">
         <Button className="flex-1" size="sm" onClick={() => start()}>
@@ -165,7 +116,7 @@ export function WorkTimerBar({ className }: { className?: string }) {
           size="sm"
           variant="ghost"
           onClick={() => {
-            discard();
+            setTitle("");
             setOpen(false);
           }}
         >

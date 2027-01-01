@@ -18,8 +18,7 @@ export default function Error({
     <div className="flex min-h-svh flex-col items-center justify-center gap-4 px-6 text-center">
       <h1 className="text-xl font-semibold">Something went wrong</h1>
       <p className="max-w-md text-sm text-muted-foreground">
-        The page failed to load. Try again, or restart the dev server if this keeps
-        happening.
+        The page failed to load. Your data is safe.
       </p>
       <div className="flex gap-2">
         <Button onClick={() => reset()}>Try again</Button>

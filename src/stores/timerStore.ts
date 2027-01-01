@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { EventCategory, TimerSession } from "@/types";
+import type { TimerSession } from "@/types";
 import { uid, toNaiveISO } from "@/lib/utils";
 import { useScheduleStore } from "@/stores/scheduleStore";
 import { useProgressStore } from "@/stores/progressStore";
@@ -14,50 +14,31 @@ export function sanitizeActiveTimer(session: TimerSession | null | undefined): T
 
 const MIN_SAVE_MS = 60_000;
 
-interface TimerDraft {
-  title: string;
-  category: EventCategory;
-  trackId: string;
-  saveToCalendar: boolean;
-}
-
 interface TimerState {
   active: TimerSession | null;
-  draft: TimerDraft;
+  title: string;
   history: TimerSession[];
-  setDraft: (patch: Partial<TimerDraft>) => void;
+  setTitle: (title: string) => void;
   start: () => void;
+  /** Ends the session; anything over a minute goes to the calendar as Learning. */
   stop: () => TimerSession | null;
-  discard: () => void;
 }
-
-const defaultDraft: TimerDraft = {
-  title: "",
-  category: "learning",
-  trackId: "",
-  saveToCalendar: true,
-};
 
 export const useTimerStore = create<TimerState>()(
   persist(
     (set, get) => ({
       active: null,
-      draft: defaultDraft,
+      title: "",
       history: [],
 
-      setDraft: (patch) => set((s) => ({ draft: { ...s.draft, ...patch } })),
+      setTitle: (title) => set({ title }),
 
       start: () => {
-        const { draft } = get();
-        const title = draft.title.trim() || "Focus session";
-        const track = useProgressStore
-          .getState()
-          .tracks.find((t) => t.id === draft.trackId);
         const session: TimerSession = {
           id: uid("timer"),
-          title,
-          category: draft.category,
-          track: track?.name.toLowerCase() ?? "",
+          title: get().title.trim() || "Focus session",
+          category: "learning",
+          track: "",
           kind: "stopwatch",
           startedAt: Date.now(),
           endedAt: null,
@@ -67,7 +48,7 @@ export const useTimerStore = create<TimerState>()(
       },
 
       stop: () => {
-        const { active, draft } = get();
+        const { active } = get();
         if (!active) return null;
 
         const endedAt = Date.now();
@@ -75,11 +56,7 @@ export const useTimerStore = create<TimerState>()(
         let calendarEventId: string | undefined;
         let logId: string | undefined;
 
-        if (draft.saveToCalendar && durationMs >= MIN_SAVE_MS) {
-          const trackMeta =
-            active.category === "learning" && active.track
-              ? { track: active.track }
-              : undefined;
+        if (durationMs >= MIN_SAVE_MS) {
           calendarEventId = useScheduleStore.getState().addEvent({
             title: active.title,
             category: active.category,
@@ -87,7 +64,6 @@ export const useTimerStore = create<TimerState>()(
             end: toNaiveISO(new Date(endedAt)),
             status: "done",
             priority: 3,
-            meta: trackMeta,
           });
           logId = useProgressStore
             .getState()
@@ -112,12 +88,10 @@ export const useTimerStore = create<TimerState>()(
 
         return session;
       },
-
-      discard: () => set({ active: null }),
     }),
     {
       name: "mdp-timer",
-      partialize: (s) => ({ draft: s.draft, history: s.history, active: s.active }),
+      partialize: (s) => ({ title: s.title, history: s.history, active: s.active }),
       onRehydrateStorage: () => (state) => {
         if (state) state.active = sanitizeActiveTimer(state.active);
       },
