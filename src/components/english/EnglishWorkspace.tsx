@@ -318,42 +318,9 @@ function SessionCompletePanel() {
         <p className="text-sm text-muted-foreground">
           Final review {reviewCorrect}/{wordCount}
         </p>
-        <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
-          {(session.recommendations ?? []).map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
         <Button onClick={resetTodaySession}>Close</Button>
       </CardContent>
     </Card>
-  );
-}
-
-function PhaseSteps() {
-  const phase = useEnglishStore((s) => s.activeSession?.phase);
-  const steps = [
-    { key: "select", label: "Vocabulary" },
-    { key: "flashcards", label: "Study list" },
-    { key: "quiz", label: "Practice" },
-    { key: "review", label: "Final test" },
-    { key: "complete", label: "Done" },
-  ];
-  const idx = steps.findIndex((s) => s.key === phase);
-
-  return (
-    <div className="flex flex-wrap gap-2 text-xs">
-      {steps.map((s, i) => (
-        <span
-          key={s.key}
-          className={cn(
-            "rounded-full px-2.5 py-1",
-            i <= idx ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-          )}
-        >
-          {s.label}
-        </span>
-      ))}
-    </div>
   );
 }
 
@@ -388,8 +355,6 @@ export function EnglishWorkspace() {
         <p className="text-sm text-positive">Today&apos;s session is done.</p>
       )}
 
-      {activeSession && <PhaseSteps />}
-
       <VocabularyDropPanel />
 
       {phase === "flashcards" && <FlashcardPanel />}
@@ -407,7 +372,7 @@ export function EnglishWorkspace() {
           </CardHeader>
           <CardContent>
             <ul className="space-y-2 text-sm">
-              {history.slice(0, 7).map((h) => (
+              {history.slice(0, 3).map((h) => (
                 <li
                   key={h.id}
                   className="flex justify-between border-b border-border/50 py-2 last:border-0"
