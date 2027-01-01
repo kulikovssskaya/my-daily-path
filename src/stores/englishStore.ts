@@ -61,7 +61,6 @@ interface EnglishState {
   toggleFavorite: (wordId: string) => void;
   toggleSelectWord: (wordId: string) => void;
   confirmSelection: () => { ok: boolean; error?: string };
-  setUserExample: (wordId: string, example: string) => void;
   rateFlashcard: (wordId: string, result: "know" | "unknown") => void;
   finishStudyCard: () => void;
   recordMatchingPair: () => void;
@@ -200,13 +199,6 @@ export const useEnglishStore = create<EnglishState>()(
         });
         return { ok: true };
       },
-
-      setUserExample: (wordId, example) =>
-        set((s) => ({
-          vocabulary: s.vocabulary.map((w) =>
-            w.id === wordId ? { ...w, userExample: example.trim() || undefined } : w
-          ),
-        })),
 
       rateFlashcard: (wordId, result) =>
         set((s) => {

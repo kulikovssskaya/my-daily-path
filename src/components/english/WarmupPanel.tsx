@@ -5,6 +5,7 @@ import { useEnglishStore } from "@/stores/englishStore";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { EnglishVocabWord } from "@/types";
+import { SpeakButton } from "./SpeakButton";
 
 /** Old words before new ones: recall first, then look at the answer. */
 export function WarmupPanel({
@@ -39,7 +40,10 @@ export function WarmupPanel({
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <p className="text-2xl font-semibold">{word.term}</p>
+          <p className="flex items-center gap-1 text-2xl font-semibold">
+            {word.term}
+            <SpeakButton key={word.id} text={word.term} />
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">{word.example}</p>
         </div>
         {shown ? (

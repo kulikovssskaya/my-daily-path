@@ -14,6 +14,7 @@ import type { EnglishVocabWord } from "@/types";
 import { AddPhrase } from "./AddPhrase";
 import { AnswerBox } from "./AnswerBox";
 import { FeedbackView } from "./FeedbackView";
+import { SpeakButton } from "./SpeakButton";
 
 const TURNS = 3;
 
@@ -136,7 +137,7 @@ export function TalkPanel({ onDone }: { onDone: () => void }) {
                 return (
                   <li key={w.id} className={cn("rounded-xl p-3", used ? "bg-positive/15" : "bg-background")}>
                     <p className="font-medium">
-                      {w.term}
+                      {w.term} <SpeakButton text={w.term} />
                       {used ? <span className="ml-2 font-normal text-positive">used</span> : null}
                     </p>
                     <p>{w.translationRu}</p>

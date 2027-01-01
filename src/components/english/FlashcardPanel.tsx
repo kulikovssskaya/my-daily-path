@@ -7,22 +7,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ENGLISH_CATEGORY_LABELS } from "@/lib/englishConstants";
 import type { EnglishVocabWord } from "@/types";
+import { SpeakButton } from "./SpeakButton";
 
 function StudyWordRow({
   word,
   index,
-  onExampleChange,
 }: {
   word: EnglishVocabWord;
   index: number;
-  onExampleChange: (example: string) => void;
 }) {
-  const [exampleDraft, setExampleDraft] = React.useState(word.userExample ?? "");
-
-  React.useEffect(() => {
-    setExampleDraft(word.userExample ?? "");
-  }, [word.id, word.userExample]);
-
   return (
     <div className="rounded-xl border p-4">
       <div className="flex items-start gap-3">
@@ -32,7 +25,10 @@ function StudyWordRow({
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="text-lg font-bold">{word.term}</p>
+              <p className="flex items-center gap-1 text-lg font-bold">
+                {word.term}
+                <SpeakButton text={word.term} />
+              </p>
               <p className="text-base font-medium text-primary">{word.translationRu}</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -46,22 +42,10 @@ function StudyWordRow({
           </div>
 
           <p className="text-sm text-muted-foreground">{word.definition}</p>
-          <p className="text-sm italic">&ldquo;{word.example}&rdquo;</p>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">
-              Your example
-            </label>
-            <textarea
-              value={exampleDraft}
-              onChange={(e) => {
-                setExampleDraft(e.target.value);
-                onExampleChange(e.target.value);
-              }}
-              rows={2}
-                            className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
+          <p className="flex items-center gap-1 text-sm italic">
+            &ldquo;{word.example}&rdquo;
+            <SpeakButton text={word.example} />
+          </p>
         </div>
       </div>
     </div>
@@ -72,7 +56,6 @@ export function FlashcardPanel() {
   const session = useEnglishStore((s) => s.activeSession);
   const getSessionWords = useEnglishStore((s) => s.getSessionWords);
   const finishStudyCard = useEnglishStore((s) => s.finishStudyCard);
-  const setUserExample = useEnglishStore((s) => s.setUserExample);
 
   const words = getSessionWords();
   const total = words.length;
@@ -90,7 +73,6 @@ export function FlashcardPanel() {
             key={word.id}
             word={word}
             index={index}
-            onExampleChange={(example) => setUserExample(word.id, example)}
           />
         ))}
 

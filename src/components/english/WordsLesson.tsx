@@ -244,13 +244,22 @@ export function WordsLesson({ onDone }: { onDone: () => void }) {
     return s.activeSession ? [] : warmupWords(s.vocabulary, s.srs);
   });
 
+  // Each step starts from its top, not from where the previous one was scrolled to.
+  const topRef = React.useRef<HTMLDivElement>(null);
+  const shownPhase = React.useRef(phase);
+  React.useEffect(() => {
+    if (shownPhase.current === phase) return;
+    shownPhase.current = phase;
+    topRef.current?.scrollIntoView({ block: "start" });
+  }, [phase]);
+
   if (warmup.length > 0 && !phase) {
     return <WarmupPanel words={warmup} onDone={() => setWarmup([])} />;
   }
   const back = phase ? PREVIOUS_STEP[phase] : undefined;
 
   return (
-    <div className="space-y-3">
+    <div ref={topRef} className="scroll-mt-4 space-y-3">
       {back ? (
         <Button
           size="sm"

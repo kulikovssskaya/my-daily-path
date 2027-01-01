@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { postAI } from "@/lib/aiClient";
 import { useEnglishStore } from "@/stores/englishStore";
 import type { EnglishVocabWord } from "@/types";
+import { SpeakButton } from "./SpeakButton";
 
 /** Save a phrase to the same words the warm-up repeats. */
 export function AddPhrase() {
@@ -58,7 +59,7 @@ export function AddPhrase() {
         <ul className="space-y-1 text-sm">
           {saved.map((w) => (
             <li key={w.term}>
-              <span className="font-medium">{w.term}</span>{" "}
+              <span className="font-medium">{w.term}</span> <SpeakButton text={w.term} />{" "}
               <span className="text-muted-foreground">{w.translationRu}</span>
             </li>
           ))}

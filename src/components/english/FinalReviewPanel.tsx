@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { matchesTranslation } from "@/lib/englishAnswerMatch";
 import { cn } from "@/lib/utils";
+import { SpeakButton } from "./SpeakButton";
 
 export function FinalReviewPanel() {
   const session = useEnglishStore((s) => s.activeSession);
@@ -64,7 +65,10 @@ export function FinalReviewPanel() {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-2xl font-bold">{word.term}</p>
+        <div className="flex items-center gap-1">
+          <p className="text-2xl font-bold">{word.term}</p>
+          <SpeakButton key={word.id} text={word.term} />
+        </div>
 
         <input
           ref={inputRef}

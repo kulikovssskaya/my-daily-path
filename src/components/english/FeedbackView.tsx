@@ -1,4 +1,5 @@
 import type { EnglishFeedback } from "@/lib/ai/schemas";
+import { SpeakButton } from "./SpeakButton";
 
 export function FeedbackView({ feedback }: { feedback: EnglishFeedback }) {
   return (
@@ -20,7 +21,9 @@ export function FeedbackView({ feedback }: { feedback: EnglishFeedback }) {
       )}
       <div>
         <p className="text-xs text-muted-foreground">More natural</p>
-        <p className="mt-0.5">{feedback.natural}</p>
+        <p className="mt-0.5">
+          {feedback.natural} <SpeakButton text={feedback.natural} />
+        </p>
       </div>
     </div>
   );
