@@ -15,7 +15,8 @@ import { FeedbackView } from "./FeedbackView";
 export function VideoPanel({ onDone }: { onDone: () => void }) {
   const level = useEnglishStore((s) => s.settings.level);
   const addActivity = useEnglishStore((s) => s.addActivity);
-  const [skipped, setSkipped] = React.useState<string[]>([]);
+  /** Videos opened before this one, for "Previous". */
+  const [past, setPast] = React.useState<EnglishVideo[]>([]);
   const [video, setVideo] = React.useState<EnglishVideo>(() =>
     pickNext(ENGLISH_VIDEOS, useEnglishStore.getState().activities)
   );
@@ -34,17 +35,25 @@ export function VideoPanel({ onDone }: { onDone: () => void }) {
   };
 
   const another = () => {
-    const skip = [...skipped, video.id];
-    // Everything was skipped: start the circle again, without the current one.
-    const next = skip.length >= ENGLISH_VIDEOS.length ? [video.id] : skip;
-    setSkipped(next);
-    show(pickNext(ENGLISH_VIDEOS, useEnglishStore.getState().activities, next));
+    const skip = [...past, video].map((v) => v.id);
+    setPast([...past, video]);
+    // All were shown: start the circle again, without the current one.
+    const all = ENGLISH_VIDEOS.every((v) => skip.includes(v.id));
+    show(pickNext(ENGLISH_VIDEOS, useEnglishStore.getState().activities, all ? [video.id] : skip));
+  };
+
+  const previous = () => {
+    const last = past[past.length - 1];
+    if (!last) return;
+    setPast(past.slice(0, -1));
+    show(last);
   };
 
   const openLink = () => {
     const id = parseYouTubeId(link);
     setLinkError(!id);
     if (!id) return;
+    setPast([...past, video]);
     show(ENGLISH_VIDEOS.find((v) => v.id === id) ?? { id, title: "My video", channel: "", minutes: 0 });
     setLink("");
   };
@@ -86,9 +95,16 @@ export function VideoPanel({ onDone }: { onDone: () => void }) {
                 </p>
               ) : null}
             </div>
-            <Button size="sm" variant="ghost" onClick={another}>
-              Another video
-            </Button>
+            <div className="flex gap-1">
+              {past.length > 0 ? (
+                <Button size="sm" variant="ghost" onClick={previous}>
+                  Previous
+                </Button>
+              ) : null}
+              <Button size="sm" variant="ghost" onClick={another}>
+                Another video
+              </Button>
+            </div>
           </div>
           <div className="aspect-video max-w-2xl overflow-hidden rounded-xl bg-muted">
             <iframe

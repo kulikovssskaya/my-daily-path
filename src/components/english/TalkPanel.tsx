@@ -36,23 +36,37 @@ function wordsToUse(): EnglishVocabWord[] {
 export function TalkPanel({ onDone }: { onDone: () => void }) {
   const level = useEnglishStore((s) => s.settings.level);
   const addActivity = useEnglishStore((s) => s.addActivity);
-  const [skipped, setSkipped] = React.useState<string[]>([]);
+  /** Situations shown before this one, for "Previous". */
+  const [past, setPast] = React.useState<EnglishSituation[]>([]);
   const [situation, setSituation] = React.useState<EnglishSituation>(() =>
     pickNext(ENGLISH_SITUATIONS, useEnglishStore.getState().activities)
   );
-  const [words] = React.useState(wordsToUse);
+  const [words, setWords] = React.useState(wordsToUse);
   const [turns, setTurns] = React.useState<Turn[]>([]);
   const [answer, setAnswer] = useDraft("mdp-english-draft-talk");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const another = () => {
-    const skip = [...skipped, situation.id];
-    const next = skip.length >= ENGLISH_SITUATIONS.length ? [situation.id] : skip;
-    setSkipped(next);
-    setSituation(pickNext(ENGLISH_SITUATIONS, useEnglishStore.getState().activities, next));
+    const skip = [...past, situation].map((s) => s.id);
+    setPast([...past, situation]);
+    const all = ENGLISH_SITUATIONS.every((s) => skip.includes(s.id));
+    show(
+      pickNext(ENGLISH_SITUATIONS, useEnglishStore.getState().activities, all ? [situation.id] : skip)
+    );
+  };
+
+  const show = (s: EnglishSituation) => {
+    setSituation(s);
     setAnswer("");
     setError(null);
+  };
+
+  const previous = () => {
+    const last = past[past.length - 1];
+    if (!last) return;
+    setPast(past.slice(0, -1));
+    show(last);
   };
 
   const check = async () => {
@@ -94,29 +108,42 @@ export function TalkPanel({ onDone }: { onDone: () => void }) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2 className="max-w-xl text-lg font-semibold leading-snug">{situation.text}</h2>
           {turns.length === 0 ? (
-            <Button size="sm" variant="ghost" onClick={another} disabled={loading}>
-              Another situation
-            </Button>
+            <div className="flex gap-1">
+              {past.length > 0 ? (
+                <Button size="sm" variant="ghost" onClick={previous} disabled={loading}>
+                  Previous
+                </Button>
+              ) : null}
+              <Button size="sm" variant="ghost" onClick={another} disabled={loading}>
+                Another situation
+              </Button>
+            </div>
           ) : null}
         </div>
 
         {words.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Try to use</span>
-            {words.map((w) => (
-              <span
-                key={w.id}
-                title={w.translationRu}
-                className={cn(
-                  "rounded-lg px-2.5 py-1",
-                  said.includes(w.term.toLowerCase())
-                    ? "bg-positive/15 text-positive"
-                    : "bg-muted"
-                )}
-              >
-                {w.term}
-              </span>
-            ))}
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-medium">Try to use, if they fit</h3>
+              <Button size="sm" variant="ghost" onClick={() => setWords(wordsToUse())}>
+                Other words
+              </Button>
+            </div>
+            <ul className="grid gap-2 sm:grid-cols-3">
+              {words.map((w) => {
+                const used = said.includes(w.term.toLowerCase());
+                return (
+                  <li key={w.id} className={cn("rounded-xl p-3", used ? "bg-positive/15" : "bg-background")}>
+                    <p className="font-medium">
+                      {w.term}
+                      {used ? <span className="ml-2 font-normal text-positive">used</span> : null}
+                    </p>
+                    <p>{w.translationRu}</p>
+                    <p className="mt-1 text-muted-foreground">{w.example}</p>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         ) : null}
 

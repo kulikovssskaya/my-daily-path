@@ -76,6 +76,8 @@ interface EnglishState {
   resetTodaySession: () => void;
   ensureHistoryBackfill: () => void;
   expireStaleSession: () => void;
+  /** Return to an earlier step; chosen words stay chosen. */
+  backToStep: (phase: "select" | "flashcards") => void;
   /** Warm-up answer: moves the word along spaced repetition. */
   reviewWord: (wordId: string, known: boolean) => void;
   addActivity: (a: Pick<EnglishActivity, "type" | "ref" | "title">) => void;
@@ -413,6 +415,23 @@ export const useEnglishStore = create<EnglishState>()(
 
         return { score, recommendations };
       },
+
+      backToStep: (phase) =>
+        set((s) =>
+          s.activeSession
+            ? {
+                quizQuestions: [],
+                activeSession: {
+                  ...s.activeSession,
+                  phase,
+                  matchingCorrect: 0,
+                  matchingDone: false,
+                  quizProgress: 0,
+                  quizCorrect: 0,
+                },
+              }
+            : s
+        ),
 
       reviewWord: (wordId, known) =>
         set((s) => {

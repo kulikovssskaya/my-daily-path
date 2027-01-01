@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/layout/PageShell";
-import { BackLink } from "@/components/knowledge/BackLink";
+import { BackLink } from "@/components/layout/BackLink";
 import { folderTitle, getFolders } from "@/lib/knowledgeBase";
 
 interface PageProps {

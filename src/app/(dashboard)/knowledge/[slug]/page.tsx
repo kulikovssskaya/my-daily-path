@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import { KnowledgeMarkdown } from "@/components/knowledge/KnowledgeMarkdown";
-import { BackLink } from "@/components/knowledge/BackLink";
+import { BackLink } from "@/components/layout/BackLink";
 import { folderTitle, getAllArticles, getArticle } from "@/lib/knowledgeBase";
 
 interface PageProps {
