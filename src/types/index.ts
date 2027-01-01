@@ -351,6 +351,19 @@ export interface EnglishDayRecord {
   completedAt: ISODate;
 }
 
+export type EnglishLessonType = "words" | "video" | "talk";
+
+/** A finished video or talk lesson. Word sessions live in EnglishDayRecord. */
+export interface EnglishActivity {
+  id: string;
+  type: Exclude<EnglishLessonType, "words">;
+  /** YouTube id or situation id, so the same one is not offered again soon. */
+  ref: string;
+  title: string;
+  dateKey: string;
+  completedAt: ISODate;
+}
+
 export interface EnglishSettings {
   dailyWordCount: number;
   dropPoolSize: number;

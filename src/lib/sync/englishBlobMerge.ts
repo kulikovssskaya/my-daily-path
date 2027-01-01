@@ -5,6 +5,7 @@ import {
 } from "@/lib/englishHistoryBackfill";
 import { computeStatsFromHistory } from "@/lib/englishStats";
 import type {
+  EnglishActivity,
   EnglishDailySession,
   EnglishDayRecord,
   EnglishSettings,
@@ -43,6 +44,7 @@ export interface EnglishPersistState {
   activeSession: EnglishDailySession | null;
   srs: Record<string, EnglishWordSRS>;
   history: EnglishDayRecord[];
+  activities?: EnglishActivity[];
   stats: EnglishStats;
 }
 
@@ -62,6 +64,7 @@ function normalizeEnglishState(raw: Partial<EnglishPersistState>): EnglishPersis
     activeSession,
     srs: raw.srs ?? {},
     history: raw.history ?? [],
+    activities: raw.activities ?? [],
     stats: { ...DEFAULT_STATS, ...raw.stats },
   };
 }
@@ -176,6 +179,12 @@ function mergeHistory(
     .slice(0, 120);
 }
 
+function mergeActivities(a: EnglishActivity[] = [], b: EnglishActivity[] = []): EnglishActivity[] {
+  return [...new Map([...a, ...b].map((x) => [x.id, x])).values()]
+    .sort((x, y) => y.completedAt.localeCompare(x.completedAt))
+    .slice(0, 365);
+}
+
 function isBetterSrs(candidate: EnglishWordSRS, existing: EnglishWordSRS): boolean {
   const candidateTime = candidate.lastReviewedAt
     ? new Date(candidate.lastReviewedAt).getTime()
@@ -242,6 +251,7 @@ export function mergeEnglishPersistStates(
     activeSession: mergeActiveSession(a.activeSession, b.activeSession),
     srs: mergeSrs(a.srs, b.srs),
     history,
+    activities: mergeActivities(a.activities, b.activities),
     stats: DEFAULT_STATS,
   });
 }

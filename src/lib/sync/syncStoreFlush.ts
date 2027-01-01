@@ -43,6 +43,7 @@ export function flushPersistedStoresToLocalStorage() {
     activeSession: english.activeSession,
     srs: english.srs,
     history: english.history,
+    activities: english.activities,
     stats: english.stats,
   });
   writePersistBlob("mdp-english", finalized, 7);

@@ -36,6 +36,7 @@ export function isMeaningfulBlob(key: SyncStorageKey, raw: string): boolean {
       return (
         arrayLen(state.vocabulary) > 0 ||
         arrayLen(state.history) > 0 ||
+        arrayLen(state.activities) > 0 ||
         state.activeSession != null
       );
     case "mdp-schedule":

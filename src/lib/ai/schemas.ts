@@ -171,6 +171,23 @@ export const englishVocabDropSchema = z.object({
 });
 export type EnglishVocabDrop = z.infer<typeof englishVocabDropSchema>;
 
+// ---------- Daily English: feedback on a written or spoken answer ----------
+export const englishFeedbackSchema = z.object({
+  corrections: z
+    .array(
+      z.object({
+        original: z.string().min(1),
+        fixed: z.string().min(1),
+        noteRu: z.string().default(""),
+      })
+    )
+    .default([])
+    .transform((c) => c.slice(0, 3)),
+  natural: z.string().min(1),
+  reply: z.string().default(""),
+});
+export type EnglishFeedback = z.output<typeof englishFeedbackSchema>;
+
 /**
  * Recursively drop `null` values so optional fields validate correctly.
  * Some models (e.g. Llama on Groq) emit `"track": null` instead of omitting it,

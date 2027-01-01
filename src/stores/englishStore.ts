@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
+  EnglishActivity,
   EnglishDailySession,
   EnglishDayRecord,
   EnglishSettings,
@@ -18,6 +19,7 @@ import {
   updateStreak,
 } from "@/lib/englishSrs";
 import { aiWordToDomain } from "@/lib/englishConstants";
+import { normalizeEnglishTerm } from "@/lib/englishVocabMix";
 import { buildQuizQuestions, sessionScore, checkAnswer } from "@/lib/englishQuiz";
 import { matchesTranslation } from "@/lib/englishAnswerMatch";
 import { computeStatsFromHistory } from "@/lib/englishStats";
@@ -49,6 +51,8 @@ interface EnglishState {
   activeSession: EnglishDailySession | null;
   srs: Record<string, EnglishWordSRS>;
   history: EnglishDayRecord[];
+  /** Finished video and talk lessons, newest first. */
+  activities: EnglishActivity[];
   stats: EnglishStats;
   quizQuestions: ReturnType<typeof buildQuizQuestions>;
 
@@ -72,6 +76,11 @@ interface EnglishState {
   resetTodaySession: () => void;
   ensureHistoryBackfill: () => void;
   expireStaleSession: () => void;
+  /** Warm-up answer: moves the word along spaced repetition. */
+  reviewWord: (wordId: string, known: boolean) => void;
+  addActivity: (a: Pick<EnglishActivity, "type" | "ref" | "title">) => void;
+  /** Saves a phrase for repetition. Returns false if it is already there. */
+  addPhrase: (word: Omit<EnglishVocabWord, "id" | "createdAt">) => boolean;
 }
 
 function emptySession(dateKey: string, dropWordIds: string[]): EnglishDailySession {
@@ -100,6 +109,7 @@ export const useEnglishStore = create<EnglishState>()(
       activeSession: null,
       srs: {},
       history: [],
+      activities: [],
       stats: DEFAULT_STATS,
       quizQuestions: [],
 
@@ -404,6 +414,31 @@ export const useEnglishStore = create<EnglishState>()(
         return { score, recommendations };
       },
 
+      reviewWord: (wordId, known) =>
+        set((s) => {
+          const cur = s.srs[wordId];
+          return cur ? { srs: { ...s.srs, [wordId]: advanceSRS(cur, known) } } : s;
+        }),
+
+      addActivity: (a) =>
+        set((s) => ({
+          activities: [
+            { ...a, id: uid("act"), dateKey: todayDateKey(), completedAt: new Date().toISOString() },
+            ...s.activities,
+          ].slice(0, 365),
+        })),
+
+      addPhrase: (raw) => {
+        const key = normalizeEnglishTerm(raw.term);
+        if (get().vocabulary.some((w) => normalizeEnglishTerm(w.term) === key)) return false;
+        const word = aiWordToDomain(raw);
+        set((s) => ({
+          vocabulary: [...s.vocabulary, word],
+          srs: { ...s.srs, [word.id]: createInitialSRS(word.id, word.term) },
+        }));
+        return true;
+      },
+
       getWord: (id) => get().vocabulary.find((w) => w.id === id),
 
       getSessionWords: () => {
@@ -459,6 +494,7 @@ export const useEnglishStore = create<EnglishState>()(
           activeSession,
           srs: state.srs ?? {},
           history: state.history ?? [],
+          activities: state.activities ?? [],
           stats: { ...DEFAULT_STATS, ...state.stats },
         };
         return finalizeEnglishState(base);
@@ -475,6 +511,7 @@ export const useEnglishStore = create<EnglishState>()(
           activeSession: current.activeSession,
           srs: current.srs,
           history: current.history,
+          activities: current.activities,
           stats: current.stats,
         };
         const persistedSlice: EnglishPersistState = {
@@ -490,6 +527,7 @@ export const useEnglishStore = create<EnglishState>()(
             : null,
           srs: state.srs ?? {},
           history: state.history ?? [],
+          activities: state.activities ?? [],
           stats: { ...DEFAULT_STATS, ...state.stats },
         };
         const merged = finalizeEnglishState(
@@ -508,6 +546,7 @@ export const useEnglishStore = create<EnglishState>()(
         activeSession: s.activeSession,
         srs: s.srs,
         history: s.history,
+        activities: s.activities,
         stats: s.stats,
       }),
     }

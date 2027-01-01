@@ -21,20 +21,25 @@ import { todayDateKey } from "@/lib/englishSrs";
 import { FlashcardPanel } from "./FlashcardPanel";
 import { QuizPanel } from "./QuizPanel";
 import { FinalReviewPanel } from "./FinalReviewPanel";
-import type { EnglishVocabWord } from "@/types";
+import { VideoPanel } from "./VideoPanel";
+import { TalkPanel } from "./TalkPanel";
+import { WarmupPanel } from "./WarmupPanel";
+import { lessonStreak, nextLessonType, warmupWords } from "@/lib/englishLessons";
+import type { EnglishLessonType, EnglishVocabWord } from "@/types";
 import { cn } from "@/lib/utils";
 import { collectKnownTerms } from "@/lib/englishVocabMix";
 
 function StatsBar() {
   const stats = useEnglishStore((s) => s.stats);
-  // A streak is alive only if the last session was today or yesterday.
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const alive = (stats.lastStudyDate ?? "") >= todayDateKey(yesterday);
+  const history = useEnglishStore((s) => s.history);
+  const activities = useEnglishStore((s) => s.activities);
   return (
     <StatStrip
       stats={[
-        { label: "Day streak", value: String(alive ? stats.streak : 0) },
+        {
+          label: "Day streak",
+          value: String(lessonStreak([...history, ...activities].map((x) => x.dateKey))),
+        },
         { label: "Words studied", value: String(stats.totalWordsLearned) },
         { label: "Average score", value: `${stats.averageScore}%` },
       ]}
@@ -324,14 +329,127 @@ function SessionCompletePanel() {
   );
 }
 
+const LESSONS: { id: EnglishLessonType; label: string }[] = [
+  { id: "words", label: "Words" },
+  { id: "video", label: "Video" },
+  { id: "talk", label: "Talk" },
+];
+
+function WordsLesson() {
+  const phase = useEnglishStore((s) => s.activeSession?.phase);
+  // Fixed for this visit, so the list does not change under the answer.
+  const [warmup, setWarmup] = React.useState(() => {
+    const s = useEnglishStore.getState();
+    return s.activeSession ? [] : warmupWords(s.vocabulary, s.srs);
+  });
+
+  if (warmup.length > 0 && !phase) {
+    return <WarmupPanel words={warmup} onDone={() => setWarmup([])} />;
+  }
+  return (
+    <>
+      <VocabularyDropPanel />
+      {phase === "flashcards" && <FlashcardPanel />}
+      {phase === "quiz" && <QuizPanel />}
+      {phase === "review" && <FinalReviewPanel />}
+      <SessionCompletePanel />
+    </>
+  );
+}
+
+function RecentSessions() {
+  const history = useEnglishStore((s) => s.history);
+  const activities = useEnglishStore((s) => s.activities);
+  const rows = [
+    ...history.map((h) => ({ ...h, title: "Words", result: `${h.finalScore}%` })),
+    ...activities.map((a) => ({ ...a, result: a.type === "video" ? "Video" : "Talk" })),
+  ]
+    .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+    .slice(0, 3);
+  if (rows.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm">Recent sessions</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul className="text-sm">
+          {rows.map((r) => (
+            <li key={r.id} className="flex gap-4 border-b border-border/50 py-2 last:border-0">
+              <span className="shrink-0 tabular-nums text-muted-foreground">{r.dateKey}</span>
+              <span className="min-w-0 flex-1 truncate">{r.title}</span>
+              <span className="shrink-0 font-medium">{r.result}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Lessons() {
+  const history = useEnglishStore((s) => s.history);
+  const activities = useEnglishStore((s) => s.activities);
+  const hasSession = useEnglishStore((s) => Boolean(s.activeSession));
+  const suggested = hasSession ? "words" : nextLessonType(history, activities);
+  const [chosen, setChosen] = React.useState<EnglishLessonType | null>(null);
+  const [finished, setFinished] = React.useState(false);
+  const lesson = chosen ?? suggested;
+
+  const today = todayDateKey();
+  const todayDone = [...history, ...activities].some((x) => x.dateKey === today);
+
+  const done = () => {
+    setChosen(null);
+    setFinished(true);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex rounded-xl bg-muted p-1">
+          {LESSONS.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              aria-pressed={!finished && lesson === l.id}
+              onClick={() => {
+                // Pin the choice: finishing words must not switch the tab before the result is read.
+                setChosen(l.id);
+                setFinished(false);
+              }}
+              className={cn(
+                "rounded-lg px-4 py-1.5 text-sm font-medium",
+                !finished && lesson === l.id
+                  ? "bg-background text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+        {todayDone && !hasSession ? (
+          <p className="text-sm text-positive">Today&apos;s lesson is done.</p>
+        ) : null}
+      </div>
+
+      {finished ? null : lesson === "video" ? (
+        <VideoPanel onDone={done} />
+      ) : lesson === "talk" ? (
+        <TalkPanel onDone={done} />
+      ) : (
+        <WordsLesson />
+      )}
+    </div>
+  );
+}
+
 export function EnglishWorkspace() {
   const mounted = useMounted();
-  const phase = useEnglishStore((s) => s.activeSession?.phase);
-  const activeSession = useEnglishStore((s) => s.activeSession);
-  const history = useEnglishStore((s) => s.history);
   const ensureHistoryBackfill = useEnglishStore((s) => s.ensureHistoryBackfill);
   const expireStaleSession = useEnglishStore((s) => s.expireStaleSession);
-  const today = todayDateKey();
 
   React.useEffect(() => {
     expireStaleSession();
@@ -342,49 +460,14 @@ export function EnglishWorkspace() {
     return <div className="h-64 animate-pulse rounded-2xl bg-card" />;
   }
 
-  const todayDone = history.some((h) => h.dateKey === today);
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <StatsBar />
         <SettingsPanel />
       </div>
-
-      {todayDone && !activeSession && (
-        <p className="text-sm text-positive">Today&apos;s session is done.</p>
-      )}
-
-      <VocabularyDropPanel />
-
-      {phase === "flashcards" && <FlashcardPanel />}
-
-      {phase === "quiz" && <QuizPanel />}
-
-      {phase === "review" && <FinalReviewPanel />}
-
-      <SessionCompletePanel />
-
-      {history.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Recent sessions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2 text-sm">
-              {history.slice(0, 3).map((h) => (
-                <li
-                  key={h.id}
-                  className="flex justify-between border-b border-border/50 py-2 last:border-0"
-                >
-                  <span>{h.dateKey}</span>
-                  <span className="font-medium">{h.finalScore}%</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
+      <Lessons />
+      <RecentSessions />
     </div>
   );
 }
