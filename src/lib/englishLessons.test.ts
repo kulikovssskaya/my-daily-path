@@ -4,7 +4,6 @@ import {
   ENGLISH_VIDEOS,
   lessonStreak,
   nextLessonType,
-  parseYouTubeId,
   pickNext,
   warmupWords,
 } from "@/lib/englishLessons";
@@ -41,20 +40,6 @@ describe("pickNext", () => {
     }
     for (const v of ENGLISH_VIDEOS) expect(v.id).toMatch(/^[\w-]{11}$/);
   });
-});
-
-describe("parseYouTubeId", () => {
-  it.each([
-    "https://www.youtube.com/watch?v=NHopJHSlVo4",
-    "https://www.youtube.com/watch?app=desktop&v=NHopJHSlVo4&t=10s",
-    "https://youtu.be/NHopJHSlVo4?si=x",
-    "youtube.com/shorts/NHopJHSlVo4",
-    "https://m.youtube.com/watch?v=NHopJHSlVo4",
-  ])("reads %s", (url) => expect(parseYouTubeId(url)).toBe("NHopJHSlVo4"));
-  it.each(["", "hello", "https://vimeo.com/123", "https://evil.com/?u=youtube.com/watch?v=NHopJHSlVo4"])(
-    "rejects %s",
-    (url) => expect(parseYouTubeId(url)).toBeNull()
-  );
 });
 
 describe("lessonStreak", () => {

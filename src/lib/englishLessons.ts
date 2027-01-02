@@ -122,16 +122,6 @@ export function pickNext<T extends { id: string }>(
   )[0]!;
 }
 
-/** Video id from any usual YouTube link. */
-export function parseYouTubeId(link: string): string | null {
-  const m = link
-    .trim()
-    .match(
-      /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?![\w-])/
-    );
-  return m?.[1] ?? null;
-}
-
 /** Consecutive days with any lesson, ending today or yesterday. */
 export function lessonStreak(dateKeys: string[], now = new Date()): number {
   const days = new Set(dateKeys);

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useDraft } from "@/hooks/useDraft";
 import { postAI } from "@/lib/aiClient";
 import type { EnglishFeedback } from "@/lib/ai/schemas";
-import { ENGLISH_VIDEOS, parseYouTubeId, pickNext, type EnglishVideo } from "@/lib/englishLessons";
+import { ENGLISH_VIDEOS, pickNext, type EnglishVideo } from "@/lib/englishLessons";
 import { useEnglishStore } from "@/stores/englishStore";
 import { AddPhrase } from "./AddPhrase";
 import { AnswerBox } from "./AnswerBox";
@@ -20,8 +20,6 @@ export function VideoPanel({ onDone }: { onDone: () => void }) {
   const [video, setVideo] = React.useState<EnglishVideo>(() =>
     pickNext(ENGLISH_VIDEOS, useEnglishStore.getState().activities)
   );
-  const [link, setLink] = React.useState("");
-  const [linkError, setLinkError] = React.useState(false);
   const [answer, setAnswer] = useDraft("mdp-english-draft-video");
   const [feedback, setFeedback] = React.useState<EnglishFeedback | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -47,15 +45,6 @@ export function VideoPanel({ onDone }: { onDone: () => void }) {
     if (!last) return;
     setPast(past.slice(0, -1));
     show(last);
-  };
-
-  const openLink = () => {
-    const id = parseYouTubeId(link);
-    setLinkError(!id);
-    if (!id) return;
-    setPast([...past, video]);
-    show(ENGLISH_VIDEOS.find((v) => v.id === id) ?? { id, title: "My video", channel: "", minutes: 0 });
-    setLink("");
   };
 
   const check = async () => {
@@ -89,11 +78,9 @@ export function VideoPanel({ onDone }: { onDone: () => void }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-semibold">{video.title}</h2>
-              {video.channel ? (
-                <p className="text-sm text-muted-foreground">
-                  {video.channel}, {video.minutes} min
-                </p>
-              ) : null}
+              <p className="text-sm text-muted-foreground">
+                {video.channel}, {video.minutes} min
+              </p>
             </div>
             <div className="flex gap-1">
               {past.length > 0 ? (
@@ -118,27 +105,6 @@ export function VideoPanel({ onDone }: { onDone: () => void }) {
               allowFullScreen
             />
           </div>
-          <div className="flex max-w-2xl gap-2">
-            <input
-              value={link}
-              onChange={(e) => {
-                setLink(e.target.value);
-                setLinkError(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") openLink();
-              }}
-              placeholder="Or paste your YouTube link"
-              aria-label="Your YouTube link"
-              className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <Button variant="secondary" onClick={openLink} disabled={!link.trim()}>
-              Open
-            </Button>
-          </div>
-          {linkError ? (
-            <p className="text-sm text-destructive">This is not a link to a YouTube video.</p>
-          ) : null}
         </div>
 
         <div className="space-y-3">
